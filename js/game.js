@@ -745,6 +745,7 @@
     if (id === 'quest-setup') return 'dice-quest';
     if (id === 'net') return 'dice-quest-devices';
     if (id === 'robot') return 'roversa-robot';
+    if (id === 'code') return 'roversa-code';
     if (id === 'game' && game.mode === 'robot') return 'roversa-robot-' + game.robotPlay;
     if (id === 'game' && game.mode === 'level') {
       return game.level && game.level.stages ? 'tutorial' : 'level-' + (game.levelIndex + FIRST_NUM);
@@ -764,7 +765,7 @@
     const now = document.querySelector('.screen.active');
     const id = now ? now.id.replace('screen-', '') : 'title';
     if (id === 'game') $('#btn-back').click();
-    else if (id === 'levels' || id === 'quest-setup' || id === 'robot') show('title');
+    else if (id === 'levels' || id === 'quest-setup' || id === 'robot' || id === 'code') show('title');
   });
 
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
@@ -920,8 +921,10 @@
     return Boolean(current || waiting);
   }
 
-  function say(text) {
-    if (!voiceOn || !('speechSynthesis' in window)) return;
+  // `force` speaks even with read-aloud off: Roversa Code reads a puzzle piece's
+  // name on a long press.
+  function say(text, force) {
+    if ((!voiceOn && !force) || !('speechSynthesis' in window)) return;
     try {
       const u = new SpeechSynthesisUtterance(text);
       u.rate = 0.95;
@@ -4042,8 +4045,12 @@
     else if (hash.has('adventures')) { if (firstVisit()) startLevel(0); else show('levels'); }
     else if (hash.has('dice-quest')) show('quest-setup');
     else if (hash.has('roversa-robot')) show('robot');
+    else if (hash.has('roversa-code')) show('code');
   }
   window.addEventListener('hashchange', openFromHash);
+
+  // Shared with the Roversa Code mode (js/code.js).
+  globalThis.RoversaGame = { PIECE_SHAPE, PIECE_COLORS, ICON_COLOR, DOT, iconMarkup, say, show, speaking };
   SP.ready.then(() => {
     titleRobot.getContext('2d').drawImage(SP.smileyRobot(), 0, 0);
     $('#menu-robot').getContext('2d').drawImage(SP.smileyRobot(), 0, 0);

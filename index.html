@@ -68,6 +68,9 @@
         <button class="btn big purple" data-go="robot">
           <canvas id="menu-robot" class="menu-icon" width="32" height="32" aria-hidden="true"></canvas> <span data-i18n="menu.robot">Roversa Robot</span>
         </button>
+        <button class="btn big code-menu" data-go="code">
+          <span id="menu-code" class="menu-icon" aria-hidden="true"></span> <span data-i18n="menu.code">Roversa Code</span>
+        </button>
       </div>
       <button id="btn-install" class="btn install-btn" type="button" hidden>
         <span class="btn-icon" aria-hidden="true">&#11015;</span> <span data-i18n="install.button">Install app</span>
@@ -167,6 +170,54 @@
     </div>
   </section>
 
+  <!-- Roversa Code: Levels 1-3 of programming with counts, loops, sounds,
+       pictures and sensors (issue #138). Built by js/code.js. -->
+  <section id="screen-code" class="screen code-l1">
+    <header class="bar code-bar">
+      <button class="icon-btn" data-go="title" aria-label="Home" data-i18n-attr="aria-label:home">&#9664;</button>
+      <div class="code-levels" role="group" aria-label="Level" data-i18n-attr="aria-label:code.levelGroup">
+        <button class="icon-btn code-lv" type="button" data-code-level="1">1</button>
+        <button class="icon-btn code-lv" type="button" data-code-level="2">2</button>
+        <button class="icon-btn code-lv" type="button" data-code-level="3">3</button>
+      </div>
+      <span class="code-spacer"></span>
+      <button class="icon-btn" id="code-eye" type="button" aria-label="Robot view" title="Robot view" data-i18n-attr="aria-label:code.view; title:code.view"></button>
+      <button class="icon-btn btn-voice" type="button" aria-label="Read aloud" title="Read aloud" data-i18n-attr="aria-label:readAloud; title:readAloud">&#128172;</button>
+      <button class="icon-btn btn-sound" type="button" aria-label="Sound on or off" data-i18n-attr="aria-label:sound">&#9835;</button>
+    </header>
+    <main class="code-main">
+      <div class="code-view" id="code-view">
+        <div class="board-frame code-frame">
+          <canvas id="code-board" role="img" tabindex="0"></canvas>
+          <div class="code-leds" id="code-leds" role="img"></div>
+        </div>
+      </div>
+      <div class="code-controls">
+        <div class="panel code-panel">
+          <div class="panel-label code-label" data-i18n="code.program">Program</div>
+          <div id="code-program" class="code-row" data-row="main"></div>
+          <div id="code-bump" class="code-bump" hidden>
+            <div class="panel-label code-label" data-i18n="code.p.BUMP">When Roversa bumps</div>
+            <div id="code-bump-row" class="code-row" data-row="bump"></div>
+          </div>
+          <p id="code-note" class="code-note" hidden></p>
+        </div>
+        <div class="panel code-panel">
+          <div class="panel-label code-label" data-i18n="puzzlePieces">Puzzle pieces</div>
+          <div id="code-pool" class="code-pool"></div>
+        </div>
+        <div class="code-actions">
+          <button class="btn green code-go" id="code-go" type="button"></button>
+          <button class="btn blue code-step" id="code-step" type="button"></button>
+          <button class="btn red code-reset" id="code-reset" type="button"></button>
+          <button class="btn gray code-clear" id="code-clear" type="button"></button>
+        </div>
+      </div>
+    </main>
+    <div id="code-sensor" class="code-sensor" hidden></div>
+    <div id="code-pop" class="modal code-pop" hidden><div class="modal-box" id="code-pop-box"></div></div>
+  </section>
+
   <!-- Dice Quest on several devices: the game's pictures, who is in, joining -->
   <section id="screen-net" class="screen">
     <header class="bar">
@@ -246,6 +297,7 @@
   <script src="js/net.js?v=__BUILD__"></script>
   <script src="js/robot.js?v=__BUILD__"></script>
   <script src="js/game.js?v=__BUILD__"></script>
+  <script src="js/code.js?v=__BUILD__"></script>
   <script src="js/pwa.js?v=__BUILD__"></script>
 </body>
 </html>

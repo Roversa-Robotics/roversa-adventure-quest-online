@@ -662,3 +662,203 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 .scoreboard.many .score .goal-icons canvas { width: 18px; height: 18px; }
 .scoreboard.many .score.away .goal-icons { display: none; }
 .actions .labeled[hidden] { display: none; }
+
+/* ---------- Roversa Code (js/code.js) ----------
+   The Adventure Quest look (dark panels, chunky buttons, puzzle pieces, pixel
+   map) with bigger pieces and icon-only buttons. Pieces get a little smaller
+   at each level, as more of them share the screen. */
+.btn.code-menu { background: #1f9d8a; }
+.btn.pink { background: #e0457b; }
+#menu-code svg { width: 100%; height: 100%; display: block; }
+#screen-code { --piece: 84px; }
+#screen-code.code-l2 { --piece: 74px; }
+#screen-code.code-l3 { --piece: 66px; }
+@media (max-width: 520px) {
+  .code-bar { gap: 5px; padding: 8px 6px; }
+  .code-bar .icon-btn { width: 42px; height: 42px; font-size: 17px; }
+  .code-levels { gap: 5px; }
+  #screen-code { --piece: 68px; }
+  #screen-code.code-l2 { --piece: 60px; }
+  #screen-code.code-l3 { --piece: 54px; }
+}
+.code-bar { gap: 8px; padding: 8px 10px; }
+.code-bar .icon-btn { flex: none; display: inline-grid; place-items: center; }
+.code-bar .icon-btn svg { width: 26px; height: 26px; }
+.code-levels { display: flex; gap: 8px; }
+.code-lv { font-family: var(--pixel); font-size: 16px; background: var(--gray); }
+.code-lv.on { background: var(--yellow); color: var(--bg); }
+.code-spacer { flex: 1; }
+.code-main {
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 12px 12px 24px; width: 100%; max-width: 1200px; margin: 0 auto;
+}
+@media (min-width: 900px) {
+  .code-main { flex-direction: row; align-items: flex-start; }
+  .code-view { flex: 0 0 44%; position: sticky; top: 12px; }
+  .code-controls { flex: 1; min-width: 0; }
+}
+.code-frame { position: relative; }
+#code-board { width: 100%; height: auto; image-rendering: pixelated; display: block; cursor: pointer; }
+#code-board:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+/* The robot's 5x5 lights, in the board's corner like the micro:bit on Roversa. */
+.code-leds {
+  --lit: #ff4a3a;
+  position: absolute; top: 6px; right: 6px; width: 21%;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 7%;
+  padding: 3.5%; background: #111; border: 3px solid var(--edge); border-radius: 8px;
+  aspect-ratio: 1; line-height: 0;
+}
+.code-leds i { background: #36363b; border-radius: 2px; }
+.code-leds i.lit { background: var(--lit); box-shadow: 0 0 6px var(--lit); }
+/* Robot view off: the program gets the whole screen, and the map slides in
+   only while the program runs. */
+.code-noview .code-view { display: none; }
+.code-noview.code-peek .code-view {
+  display: block; position: fixed; z-index: 35; top: 8px; left: 50%;
+  width: min(94vw, 520px); transform: translateX(-50%);
+  animation: code-peek 0.3s ease-out;
+}
+@keyframes code-peek { from { transform: translate(-50%, -110%); } }
+.code-panel { margin-bottom: 12px; }
+.code-l1 .code-label { display: none; }
+.code-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 0;
+  min-height: calc(var(--piece) * 0.83 + 16px);
+  padding: 8px 8px 8px 12px; border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.code-row.target { outline: 3px dashed var(--yellow); outline-offset: 2px; }
+.code-row > .piece:first-child, .code-band > .piece:first-child, .code-if:first-child > .piece { margin-left: 0; }
+.code-slot {
+  width: var(--piece); height: calc(var(--piece) * 0.7);
+  border: 3px dashed rgba(255, 255, 255, 0.25); border-radius: 10px;
+}
+.code-slot.small { width: calc(var(--piece) * 0.7); }
+.code-bump { margin-top: 12px; }
+.code-bump .bump-head { margin-left: 0; margin-right: 6px; }
+.code-note { margin: 8px 0 0; font-weight: 700; color: var(--yellow); }
+.code-note[hidden] { display: none; }
+/* A loop: a gray band around its pieces, with the round it is on while it runs. */
+.code-band {
+  position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px 0;
+  padding: 6px 8px; margin: 0 4px 0 calc(var(--piece) * -0.1);
+  border: 3px solid #a19f9f; border-radius: 14px; background: rgba(161, 159, 159, 0.2);
+}
+.code-row > .code-band:first-child { margin-left: 0; }
+.code-band .round {
+  position: absolute; top: -14px; right: 10px;
+  padding: 1px 8px; border-radius: 10px; background: #575555; color: #fff;
+  font: 700 14px var(--body);
+}
+/* A yes/no choice: the piece, then what happens for yes and for no. */
+.code-if { display: inline-flex; align-items: center; margin-right: 6px; }
+.code-if-sides { display: flex; flex-direction: column; gap: 3px; margin-left: 2px; }
+.code-if-side { display: flex; align-items: center; gap: 4px; padding: 1px 4px; border-radius: 6px; }
+.code-if-side em { font: 700 11px var(--body); font-style: normal; color: var(--muted); min-width: 1.8em; }
+.code-if-side .mini { display: block; width: calc(var(--piece) * 0.5); height: calc(var(--piece) * 0.42); }
+.code-if-side .mini svg { width: 100%; height: 100%; display: block; }
+.code-if-side .mini.none { border: 2px dashed rgba(255, 255, 255, 0.3); border-radius: 6px; width: calc(var(--piece) * 0.38); }
+.code-if-side.picked { background: rgba(251, 189, 39, 0.35); }
+.code-pool { display: flex; flex-wrap: wrap; gap: 12px 10px; align-items: center; }
+.code-pool .piece { margin-left: 0; }
+.cpiece.said svg { filter: drop-shadow(0 0 8px var(--yellow)); }
+.cpiece.done { opacity: 0.55; }
+.code-caret { margin: 0 2px; }
+.code-ghost { width: var(--piece); }
+.code-actions { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; }
+.code-actions .btn { display: grid; place-items: center; min-height: 60px; padding: 8px; }
+.code-actions .btn svg { width: 32px; height: 32px; }
+.code-actions .code-go svg { width: 38px; height: 38px; }
+@media (min-width: 900px) {
+  .code-actions { grid-template-columns: 2fr 1fr; }
+}
+/* Set-up pop-ups */
+.code-l1 .code-pop-h { display: none; }
+.code-pop-piece { display: flex; justify-content: center; margin-bottom: 10px; }
+.code-pop-piece .piece.big, .code-sense .piece.big { width: 112px; height: 93px; margin: 0; cursor: default; }
+.code-pop-acts { display: flex; justify-content: center; gap: 14px; margin-top: 18px; }
+.code-pop-acts .btn { display: grid; place-items: center; min-width: 72px; }
+.code-pop-acts .btn svg, .code-tune .btn svg, .code-wipe svg { width: 28px; height: 28px; }
+.code-slider { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.code-pm { width: 60px; height: 60px; background: var(--pc); font: 700 30px var(--body); color: #fff; padding: 0; }
+.code-slider input[type=range] {
+  --fill: 0%;
+  -webkit-appearance: none; appearance: none; flex: 1; max-width: 240px; height: 40px; background: none; margin: 0; touch-action: none;
+}
+.code-slider input[type=range]::-webkit-slider-runnable-track {
+  height: 12px; border-radius: 3px;
+  background: linear-gradient(90deg, var(--pc) var(--fill), var(--edge) var(--fill));
+}
+.code-slider input[type=range]::-moz-range-track { height: 12px; border-radius: 3px; background: var(--edge); }
+.code-slider input[type=range]::-moz-range-progress { height: 12px; border-radius: 3px; background: var(--pc); }
+.code-slider input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 34px; height: 40px; margin-top: -14px;
+  border: 3px solid var(--edge); border-radius: 6px; background: var(--text); box-shadow: 0 4px 0 var(--edge);
+}
+.code-slider input[type=range]::-moz-range-thumb {
+  width: 30px; height: 36px; border: 3px solid var(--edge); border-radius: 6px; background: var(--text);
+}
+.code-dots { display: flex; justify-content: center; gap: 6px; margin-top: 12px; min-height: 16px; }
+.code-dots i { width: 16px; height: 16px; border-radius: 50%; background: var(--pc); border: 2px solid var(--edge); }
+.code-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.code-opt {
+  border: 3px solid var(--edge); border-radius: 10px; background: var(--bg); padding: 6px;
+  box-shadow: 0 4px 0 var(--edge); touch-action: manipulation; color: var(--muted);
+}
+.code-opt.on { box-shadow: 0 0 0 4px var(--yellow), 0 4px 0 var(--edge); }
+.code-opt.clock { display: flex; flex-direction: column; align-items: center; width: 58px; }
+.code-opt.clock svg { width: 34px; height: 34px; }
+.code-opt.clock b { font: 700 14px var(--body); }
+.code-opt.clock.on { background: #1f9d8a; color: #fff; box-shadow: 0 4px 0 var(--edge); }
+.code-ledgrid { display: grid; grid-template-columns: repeat(5, 10px); gap: 3px; padding: 6px; background: #111; border-radius: 6px; }
+.code-ledgrid i { width: 10px; height: 10px; border-radius: 2px; background: #36363b; }
+.code-ledgrid i.lit { background: #ff4a3a; box-shadow: 0 0 5px #ff4a3a; }
+.code-opt.snd { width: 70px; height: 70px; font-size: 34px; background: #8a1f45; font-family: system-ui, sans-serif; }
+.code-opt.snd.on { background: #e0457b; }
+.code-bells { display: flex; align-items: flex-end; justify-content: center; gap: 5px; }
+.code-bell { width: 36px; padding: 0; border: 3px solid var(--edge); border-radius: 6px; background: var(--bell); box-shadow: 0 4px 0 var(--edge); touch-action: manipulation; }
+.code-bell:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge); }
+.code-tune { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.code-notes { display: flex; gap: 4px; background: var(--bg); border-radius: 8px; padding: 7px; }
+.code-notes i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--edge); }
+.code-notes i.empty { border: 2px dashed rgba(255, 255, 255, 0.25); }
+.code-tune .btn { min-width: 52px; display: grid; place-items: center; padding: 6px; }
+.code-draw { display: inline-grid; grid-template-columns: repeat(5, 46px); gap: 7px; padding: 12px; background: #111; border-radius: 10px; border: 3px solid var(--edge); vertical-align: middle; }
+.code-cell { width: 46px; height: 46px; border: 0; border-radius: 6px; background: #36363b; touch-action: manipulation; }
+.code-cell.on { background: #2c9be0; box-shadow: 0 0 8px #2c9be0; }
+.code-wipe { margin-left: 12px; vertical-align: middle; display: inline-grid; place-items: center; }
+.code-choices.sensors .code-opt { padding: 4px; }
+.code-choices.sensors svg { width: 76px; height: 63px; display: block; }
+.code-if-pick { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: 14px; }
+.code-if-pick em { width: 100%; font: 700 15px var(--body); font-style: normal; color: var(--yellow); }
+.code-opt.small { width: 52px; height: 46px; padding: 2px; }
+.code-opt.small svg { width: 100%; height: 100%; display: block; }
+.code-opt.small.none { border-style: dashed; }
+@media (max-width: 420px) {
+  .code-draw { grid-template-columns: repeat(5, 38px); gap: 6px; }
+  .code-cell { width: 38px; height: 38px; }
+  .code-bell { width: 30px; }
+  .code-opt.small { width: 44px; height: 40px; }
+}
+/* Waiting for a sensor: a big button stands in for the clap or the shadow. */
+.code-sensor {
+  position: fixed; z-index: 45; left: 50%; bottom: 16px; transform: translateX(-50%);
+  width: min(94vw, 420px);
+}
+.code-sensor[hidden] { display: none; }
+.code-sensor-box {
+  display: flex; align-items: center; gap: 12px; padding: 12px;
+  background: var(--panel); border: 4px solid var(--yellow); border-radius: 12px; box-shadow: 0 8px 0 var(--edge);
+}
+.code-sense {
+  flex: 1; display: flex; align-items: center; gap: 12px; background: #1f9d8a;
+  min-height: 100px; animation: code-sense 0.8s ease-in-out infinite alternate;
+}
+@keyframes code-sense { to { filter: brightness(1.2); transform: scale(1.03); } }
+.code-sense-word { font-family: var(--pixel); font-size: 15px; line-height: 1.4; color: #fff; text-align: left; }
+.code-sense-side { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.code-timer { display: block; width: 52px; height: 10px; border-radius: 5px; background: var(--edge); overflow: hidden; }
+.code-timer i { display: block; height: 100%; width: 100%; background: var(--yellow); }
+.code-mic svg { width: 24px; height: 24px; }
+.code-mic.on { border-color: var(--green); color: var(--brand-green); }
+@media (prefers-reduced-motion: reduce) { .code-sense { animation: none; } }

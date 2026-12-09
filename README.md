@@ -40,6 +40,19 @@ Once installed (or after one visit), it also works offline.
   devices (see below). Each player's card on top is the color of their robot's
   flag and wheels, and a small tag with their costume sits next to their robot on
   the map, so players can tell the robots apart without relying on color.
+- **Roversa Code** (prototype, issue #138): programming with three levels. Level 1
+  has Forward, Backward, Turn Left and Turn Right with a count of 1 to 9, and
+  Beep. Level 2 adds Loop and Loop end, Wait, Play a sound and Show a picture.
+  Level 3 adds Wait for clap, Wait for shadow, When Roversa bumps, Yes or no,
+  Make a tune and Draw a picture. Tap a piece in the program to set it up with a
+  slider, clocks, pictures or bells (no keyboard); press and hold any piece to
+  hear its name. It runs on the screen only for now: pictures show on a copy of
+  Roversa's 5x5 lights, sounds play on the device, big buttons stand in for the
+  clap and shadow sensors (the microphone can listen for claps), and Roversa
+  bumps into the board's edge or a rock (tap a square to add one). A run stops
+  with a curious "hmm" and a **?** at 100 moves, or after waiting 30 seconds. The
+  eye button hides the map so the program gets the whole screen. Each level keeps
+  its own program on the device. Code: `js/code.js`.
 
 ## Playing on several devices
 
