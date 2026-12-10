@@ -656,6 +656,7 @@
   }
 
   const icon = {
+    camera: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A2 2 0 0 1 5 6.5h2.5L9 4.5h6l1.5 2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="currentColor"/><circle cx="12" cy="13" r="4" fill="none" stroke="#2f3566" stroke-width="2"/></svg>',
     go: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>',
     stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/></svg>',
     step: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l11 7-11 7z" fill="currentColor"/><rect x="17" y="5" width="3.5" height="14" fill="currentColor"/></svg>',
@@ -690,10 +691,15 @@
     $('#code-map').setAttribute('title', tr('code.map'));
     $('#code-map').disabled = Boolean(run);
     const micTop = $('#code-mic');
-    micTop.hidden = state.level < 3 || !micSupported();
+    micTop.hidden = state.level < 3 || !mediaSupported();
     micTop.innerHTML = icon.mic;
-    micTop.setAttribute('aria-label', tr(speechSupported() ? 'code.micWords' : 'code.mic'));
-    micTop.setAttribute('title', tr(speechSupported() ? 'code.micWords' : 'code.mic'));
+    micTop.setAttribute('aria-label', tr('code.mic'));
+    micTop.setAttribute('title', tr('code.mic'));
+    const camTop = $('#code-cam');
+    camTop.hidden = state.level < 3 || !mediaSupported();
+    camTop.innerHTML = icon.camera;
+    camTop.setAttribute('aria-label', tr('code.cam'));
+    camTop.setAttribute('title', tr('code.cam'));
     $('#code-eye').innerHTML = state.view ? icon.eye : icon.eyeOff;
     $('#code-eye').setAttribute('aria-pressed', String(state.view));
     document.querySelectorAll('[data-code-level]').forEach((b) => {
@@ -1193,8 +1199,11 @@
         '<button class="btn code-sense" type="button"><span class="piece big">' + pieceSvg({ t: kind }) + '</span>' +
         '<span class="code-sense-word">' + tr(isClap ? 'code.clapNow' : 'code.shadowNow') + '</span></button>' +
         '<div class="code-sense-side"><span class="code-timer"><i></i></span>' +
-        (micSupported() && (isClap || speechSupported())
-          ? '<button class="icon-btn code-mic' + (mic ? ' on' : '') + '" type="button" aria-pressed="' + Boolean(mic) + '" aria-label="' + tr('code.mic') + '" title="' + tr('code.mic') + '">' + icon.mic + '</button>' : '') +
+        (mediaSupported()
+          ? (isClap
+            ? '<button class="icon-btn code-mic' + (mic ? ' on' : '') + '" type="button" aria-pressed="' + Boolean(mic) + '" aria-label="' + tr('code.mic') + '" title="' + tr('code.mic') + '">' + icon.mic + '</button>'
+            : '<button class="icon-btn code-cam' + (eye ? ' on' : '') + '" type="button" aria-pressed="' + Boolean(eye) + '" aria-label="' + tr('code.cam') + '" title="' + tr('code.cam') + '">' + icon.camera + '</button>')
+          : '') +
         '</div></div>';
       sensorEl.hidden = false;
       const bar = sensorEl.querySelector('.code-timer i');
@@ -1202,53 +1211,23 @@
       sensorEl.querySelector('.code-sense').addEventListener('click', () => done(true));
       const micBtn = sensorEl.querySelector('.code-mic');
       if (micBtn) micBtn.addEventListener('click', () => toggleMic());
+      const camBtn = sensorEl.querySelector('.code-cam');
+      if (camBtn) camBtn.addEventListener('click', () => toggleCamera());
+      if (eye && !isClap) sensorEl.querySelector('.code-sense-side').appendChild(eye.video);
       say(tr(isClap ? 'code.clapNow' : 'code.shadowNow'));
     });
   }
   function stopListening() { if (listening) listening.done(false); }
 
-  // The microphone hears claps, and where the browser can recognize speech,
-  // words too: "dark" or "shadow" for the shadow sensor.
-  const micSupported = () => Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const speechSupported = () => Boolean(Speech);
-  const WORDS = {
-    CLAP: /\b(clap|claps|aplauso|aplaudir|palmada)/i,
-    SHADOW: /\b(dark|darkness|shadow|oscur|sombra|noche)/i,
-  };
-  // Whether the words did something.
-  function heardWords(text) {
-    if (!mic) return false;
-    if (listening && WORDS[listening.kind].test(text)) { listening.done(true); return true; }
-    return false;
-  }
-  function startSpeech() {
-    if (!Speech || !mic) return;
-    const rec = new Speech();
-    rec.lang = I18N.speechLang || 'en-US';
-    rec.continuous = true;
-    rec.interimResults = true;
-    const fired = new Set();
-    rec.onresult = (e) => {
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        // One spoken word counts once, even as the browser's guess gets better.
-        if (!fired.has(i) && heardWords(e.results[i][0].transcript)) fired.add(i);
-      }
-    };
-    // Browsers stop listening after a while: start again while the mic is on.
-    rec.onend = () => { if (mic && mic.rec === rec) setTimeout(startSpeech, 250); };
-    rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') mic.rec = null; };
-    mic.rec = rec;
-    try { rec.start(); } catch (err) { /* already running */ }
-  }
+  // The microphone hears claps, and the camera sees a shadow (a hand over
+  // it). Both are worked out on this device: nothing is sent anywhere.
+  const mediaSupported = () => Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 
   async function toggleMic() {
     if (mic) {
       mic.stream.getTracks().forEach((tk) => tk.stop());
       cancelAnimationFrame(mic.raf);
-      const rec = mic.rec;
       mic = null;
-      if (rec) try { rec.abort(); } catch (err) { /* stopped */ }
     } else {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } });
@@ -1257,7 +1236,7 @@
         const analyser = ac.createAnalyser();
         analyser.fftSize = 1024;
         ac.createMediaStreamSource(stream).connect(analyser);
-        mic = { stream, analyser, buf: new Float32Array(analyser.fftSize), quiet: 0.02, last: 0, rec: null };
+        mic = { stream, analyser, buf: new Float32Array(analyser.fftSize), quiet: 0.02, last: 0 };
         const listen = () => {
           if (!mic) return;
           mic.analyser.getFloatTimeDomainData(mic.buf);
@@ -1273,7 +1252,6 @@
           mic.raf = requestAnimationFrame(listen);
         };
         listen();
-        startSpeech();
       } catch (e) {
         hmm(tr('code.micNo'));
       }
@@ -1284,6 +1262,62 @@
     });
   }
   $('#code-mic').addEventListener('click', () => { sfx.tap(); toggleMic(); });
+
+  // The camera as a light sensor, like the robot's lights measuring light:
+  // the picture's average brightness is checked a few times a second, and a
+  // sudden drop well below the usual level (a hand over the camera) is a shadow.
+  let eye = null;
+  async function toggleCamera() {
+    if (eye) {
+      eye.stream.getTracks().forEach((tk) => tk.stop());
+      clearInterval(eye.tick);
+      eye.video.remove();
+      eye = null;
+    } else {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 160, height: 120 } });
+        const video = document.createElement('video');
+        video.className = 'code-cam-view';
+        video.muted = true;
+        video.playsInline = true;
+        video.setAttribute('playsinline', '');
+        video.srcObject = stream;
+        await video.play().catch(() => {});
+        const c = document.createElement('canvas');
+        c.width = 32; c.height = 24;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        eye = { stream, video, usual: null, dark: 0 };
+        eye.tick = setInterval(() => {
+          if (!eye || video.readyState < 2) return;
+          g.drawImage(video, 0, 0, c.width, c.height);
+          const px = g.getImageData(0, 0, c.width, c.height).data;
+          let sum = 0;
+          for (let k = 0; k < px.length; k += 4) sum += px[k] * 0.3 + px[k + 1] * 0.59 + px[k + 2] * 0.11;
+          const light = sum / (px.length / 4);
+          if (eye.usual == null) eye.usual = light;
+          const shadow = light < Math.max(eye.usual * 0.5, 4) && eye.usual > 12;
+          eye.dark = shadow ? eye.dark + 1 : 0;
+          // The usual level follows slow changes in the room, but not the shadow.
+          if (!shadow) eye.usual = eye.usual * 0.9 + light * 0.1;
+          if (eye.dark >= 2 && listening && listening.kind === 'SHADOW') listening.done(true);
+        }, 120);
+        const side = sensorEl.querySelector('.code-sense-side');
+        if (listening && listening.kind === 'SHADOW' && side) side.appendChild(video);
+      } catch (e) {
+        hmm(tr('code.camNo'));
+      }
+    }
+    document.querySelectorAll('.code-cam').forEach((b) => {
+      b.classList.toggle('on', Boolean(eye));
+      b.setAttribute('aria-pressed', String(Boolean(eye)));
+    });
+  }
+  $('#code-cam').addEventListener('click', () => { sfx.tap(); toggleCamera(); });
+  // Leaving the screen turns both off.
+  function sensorsOff() {
+    if (mic) toggleMic();
+    if (eye) toggleCamera();
+  }
 
   // ---------- Running a program ----------
 
@@ -1544,7 +1578,7 @@
   if (menuIcon) menuIcon.innerHTML = pieceSvg({ t: 'LOOP', n: 3 });
 
   document.addEventListener('roversa:screen', (e) => {
-    if (e.detail === 'code') { resetRobot(); renderAll(); } else { stop(); if (popClose) popClose(true); }
+    if (e.detail === 'code') { resetRobot(); renderAll(); } else { stop(); sensorsOff(); if (popClose) popClose(true); }
   });
   I18N.onChange(() => { if (screen.classList.contains('active')) renderAll(); });
   // A link to #roversa-code can open this screen before this file has loaded.

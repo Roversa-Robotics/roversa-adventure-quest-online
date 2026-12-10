@@ -53,8 +53,9 @@ Once installed (or after one visit), it also works offline.
   (Forward three times makes Forward 3). It runs on the screen only for now: pictures
   show on a copy of Roversa's red 5x5 lights, sounds play on the device, and big
   buttons stand in for the clap and shadow sensors. From Level 3 the microphone
-  button (bottom right of the map) listens for claps, and, where the browser
-  can recognize speech, for "dark" or "shadow". The map grows as Roversa drives past its edges. The map button
+  button (bottom right of the map) listens for claps, and the camera button
+  turns the device's camera into a light sensor: cover it with a hand to make a
+  shadow. Both are worked out on the device; nothing is sent anywhere. The map grows as Roversa drives past its edges. The map button
   (bottom left of the map) clears the obstacles, and from Level 3 also sets the
   size (5×5 up to 15×13), walls (Roversa bumps into them), the ground (Build
   anything grass or one of the Adventures worlds) and which of that world's
