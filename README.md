@@ -40,33 +40,45 @@ Once installed (or after one visit), it also works offline.
   devices (see below). Each player's card on top is the color of their robot's
   flag and wheels, and a small tag with their costume sits next to their robot on
   the map, so players can tell the robots apart without relying on color.
-- **Roversa Code** (prototype, issues #138 and #142), on the Roversa Robot screen
-  below Build anything: programming in four levels. Level 1 has Forward,
-  Backward, Turn Left and Turn Right with a count of 1 to 9, and Beep. Level 2
-  adds Loop and Loop end, Wait, Play a sound (Beep becomes one of the sounds)
-  and Show a picture (20 pictures, some in pairs for animations, like a big and
-  a small heart for a heartbeat). Level 3 adds Wait for clap and Wait for shadow
-  (each with a time limit), Make a tune and Draw a picture, plus the map
-  settings. Level 4 adds When Roversa bumps, Yes or no and Stop (in the bump rule it ends the program instead of carrying on). Tap a piece in the
-  program to set it up with sliders, pictures or bells (no keyboard); press and
-  hold any piece to hear its name. Tapping the same piece again counts it up
-  (Forward three times makes Forward 3). It runs on the screen only for now: pictures
-  show on a copy of Roversa's red 5x5 lights, sounds play on the device, and big
-  buttons stand in for the clap and shadow sensors. From Level 3 the microphone
-  button (bottom right of the map) listens for claps, and the camera button
-  turns the device's camera into a light sensor: cover it with a hand to make a
-  shadow (it looks for the picture getting darker or flat and blurry). The
-  camera picture is never shown or kept: the prompt shows a light meter. Both
-  are worked out on the device; nothing is sent anywhere. The map grows as Roversa drives past its edges. The map button
-  (bottom left of the map) clears the obstacles, and from Level 3 also sets the
-  size (5×5 up to 15×13), walls (Roversa bumps into them), the ground (Build
-  anything grass or one of the Adventures worlds) and which of that world's
-  obstacles a tap puts down. Tapping an obstacle switches it to the world's
-  next obstacle, and after the last one the square is empty again. Only Show a picture and Draw a picture change the
-  lights; sensor prompts play over them and then go away. A run stops with a curious "hmm" and a **?** at 100 moves, or when
-  a wait gives up. The eye button hides the map so the program gets the whole
-  screen. Each level keeps its own program on the device; the saved data has a
-  version number so later versions can upgrade it. Code: `js/code.js`.
+- **Roversa Code** (prototype, issues #138, #142 and #144), on the Roversa Robot
+  screen below Build anything: building algorithms in four levels.
+  - Level 1: Forward, Backward, Turn Left and Turn Right with a count of 1 to 9,
+    and Beep.
+  - Level 2 adds Loop and Loop end, Wait, Play a sound and Show a picture (21
+    pictures, including blank and pairs for animations, like a big and a small
+    heart for a heartbeat). The sounds are the micro:bit V2's built-in sounds
+    (giggle, happy, hello, mysterious, sad, slide, soaring, spring, twinkle,
+    yawn) plus Beep, so the robot can play them too.
+  - Level 3 adds Wait for clap and Wait for shadow (each with a time limit),
+    Make a tune and Draw a picture, plus the map settings.
+  - Level 4 adds When Roversa bumps, Yes or no and Stop (in the bump rule, Stop
+    ends the algorithm instead of carrying on).
+  - Tap a piece in the algorithm to set it up with sliders, pictures or bells
+    (no keyboard); press and hold any piece to hear its name. Tapping the same
+    piece again counts it up (Forward three times makes Forward 3).
+  - As in the other modes, the red Start over button puts Roversa back and
+    empties the algorithm, and the gray Clear button only empties it. Go always
+    starts from the start square.
+  - It runs on the screen only for now: pictures show on a copy of Roversa's red
+    5x5 lights (only Show a picture and Draw a picture change them; sensor
+    prompts play over them and then go away), sounds play on the device, and
+    big buttons stand in for the clap and shadow sensors.
+  - From Level 3 the microphone button (bottom right of the map) listens for
+    claps, and the camera button turns the device's camera into a light sensor:
+    cover it with a hand to make a shadow (it looks for the picture getting
+    darker, or flat and blurry). The camera picture is never shown or kept: the
+    prompt shows a light meter. Both are worked out on the device; nothing is
+    sent anywhere.
+  - The map grows as Roversa drives past its edges. The map button (bottom left
+    of the map) clears the obstacles and puts Roversa back, and from Level 3
+    also sets the size (5×5 up to 15×13), walls (Roversa bumps into them), the
+    ground (Build anything grass or one of the Adventures worlds) and which of
+    that world's obstacles a tap puts down. Tapping an obstacle switches it to
+    the world's next obstacle, and after the last one the square is empty again.
+  - A run stops with a curious "hmm" and a **?** at 100 moves, or when a wait
+    gives up. The eye button hides the map so the algorithm gets the whole
+    screen. Each level keeps its own algorithm on the device; the saved data has
+    a version number so later versions can upgrade it. Code: `js/code.js`.
 
 ## Playing on several devices
 

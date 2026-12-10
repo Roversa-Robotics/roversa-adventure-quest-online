@@ -112,17 +112,26 @@
     BUMP: [['....#', '....#', '##..#', '##..#', '....#'], ['....#', '....#', '.##.#', '.##.#', '....#'], ['....#', '....#', '..###', '..###', '....#']],
   };
 
-  // Sounds: emoji stand in for 8-bit icons for now (as in the mockups).
+  // Sounds: the micro:bit V2's built-in sounds (giggle, happy, hello,
+  // mysterious, sad, slide, soaring, spring, twinkle, yawn) plus a beep, so
+  // what plays here can play on the robot too. These are close copies made
+  // from tones; emoji stand in for 8-bit icons for now.
   const NOTE = [523, 587, 659, 698, 784, 880, 988, 1047]; // C D E F G A B C
   const SOUNDS = {
     beep: { icon: '\u{1F514}', notes: [[880, 0.3]], type: 'square', vol: 0.09 },
-    party: { icon: '\u{1F389}', notes: [[523, 0.07], [659, 0.07], [784, 0.07], [1047, 0.07], [1319, 0.18]], type: 'square' },
-    siren: { icon: '\u{1F6A8}', notes: [[700, 0.18], [950, 0.18], [700, 0.18], [950, 0.18]], type: 'sawtooth', vol: 0.05 },
-    dog: { icon: '\u{1F436}', notes: [[420, 0.06], [260, 0.12], [0, 0.1], [420, 0.06], [260, 0.14]], type: 'square' },
-    sleep: { icon: '\u{1F4A4}', notes: [[330, 0.3], [277, 0.3], [220, 0.45]], type: 'triangle', vol: 0.14 },
-    hello: { icon: '\u{1F44B}', notes: [[523, 0.1], [0, 0.04], [784, 0.24]], type: 'triangle', vol: 0.14 },
-    curious: { icon: '❓', notes: [[262, 0.16], [330, 0.28]], type: 'triangle', vol: 0.16 },
+    giggle: { icon: '\u{1F606}', notes: [[1100, 0.05], [1450, 0.05], [1150, 0.05], [1500, 0.05], [1200, 0.05], [1600, 0.08]], type: 'square', vol: 0.06 },
+    happy: { icon: '\u{1F60A}', notes: [[523, 0.08], [659, 0.08], [784, 0.08], [1047, 0.18]], type: 'triangle', vol: 0.16 },
+    hello: { icon: '\u{1F44B}', notes: [[500, 0.03], [567, 0.03], [633, 0.03], [700, 0.03], [0, 0.04], [600, 0.035], [680, 0.035], [760, 0.035], [840, 0.035], [920, 0.035], [1000, 0.035]], type: 'triangle', vol: 0.16 },
+    mysterious: { icon: '\u{1F52E}', notes: [[330, 0.22], [311, 0.22], [370, 0.22], [294, 0.4]], type: 'triangle', vol: 0.16 },
+    sad: { icon: '\u{1F622}', notes: [[700, 0.08], [650, 0.08], [600, 0.08], [550, 0.08], [500, 0.08], [450, 0.08], [400, 0.08], [350, 0.08]], type: 'triangle', vol: 0.16 },
+    slide: { icon: '\u{1F3A2}', notes: [[1300, 0.035], [1209, 0.035], [1118, 0.035], [1027, 0.035], [936, 0.035], [845, 0.035], [755, 0.035], [664, 0.035], [573, 0.035], [482, 0.035], [391, 0.035], [300, 0.035]], type: 'square', vol: 0.05 },
+    soaring: { icon: '\u{1F680}', notes: [[300, 0.045], [387, 0.045], [473, 0.045], [560, 0.045], [647, 0.045], [733, 0.045], [820, 0.045], [907, 0.045], [993, 0.045], [1080, 0.045], [1167, 0.045], [1253, 0.045], [1340, 0.045], [1427, 0.045], [1513, 0.045], [1600, 0.045]], type: 'sine', vol: 0.2 },
+    spring: { icon: '\u{1F998}', notes: [[300, 0.025], [450, 0.025], [600, 0.025], [750, 0.025], [900, 0.025], [900, 0.025], [750, 0.025], [600, 0.025], [450, 0.025], [300, 0.025], [300, 0.025], [433, 0.025], [567, 0.025], [700, 0.025], [700, 0.025], [567, 0.025], [433, 0.025], [300, 0.025]], type: 'square', vol: 0.05 },
+    twinkle: { icon: '\u2728', notes: [[1568, 0.07], [2093, 0.07], [1760, 0.07], [2349, 0.07], [1976, 0.07], [2637, 0.12]], type: 'sine', vol: 0.14 },
+    yawn: { icon: '\u{1F971}', notes: [[500, 0.08], [533, 0.08], [567, 0.08], [600, 0.08], [600, 0.09], [550, 0.09], [500, 0.09], [450, 0.09], [400, 0.09], [350, 0.09], [300, 0.09], [250, 0.09]], type: 'sine', vol: 0.2 },
   };
+  // Sounds of the first prototype, before they matched the micro:bit.
+  const OLD_SOUNDS = { party: 'happy', siren: 'soaring', dog: 'giggle', sleep: 'yawn', curious: 'mysterious' };
   const SOUND_IDS = Object.keys(SOUNDS);
   const BELLS = ['#e8473f', '#f28b2c', '#f5c92e', '#5dbb4a', '#2fb4c6', '#466fc4', '#8e5ac8', '#e0457b'];
   const HMM = [[262, 0.16], [330, 0.28]]; // the curious "hmm" for bugs
@@ -186,7 +195,7 @@
         ICONS[p.sensor === 'SHADOW' ? 'SHADOW' : 'CLAP'].split('HALFID').join(id + 'c') + '</g>';
     }
     if (t === 'SOUND') {
-      corner = '<text x="63" y="60" font-size="14" text-anchor="middle">' + SOUNDS[p.snd || 'party'].icon + '</text>';
+      corner = '<text x="63" y="60" font-size="14" text-anchor="middle">' + (SOUNDS[p.snd] || SOUNDS.happy).icon + '</text>';
     }
     return '<svg viewBox="0 0 77 64" aria-hidden="true">' +
       '<path d="' + G.PIECE_SHAPE + '" fill="' + color + '" stroke="' + dark + '" stroke-width="2.5" stroke-linejoin="round"/>' +
@@ -200,7 +209,7 @@
   function newPiece(t) {
     const p = { t };
     if (SETTINGS[t]) p[SETTINGS[t].key] = SETTINGS[t].start;
-    if (t === 'SOUND') p.snd = 'party';
+    if (t === 'SOUND') p.snd = 'happy';
     if (t === 'LOOK') p.pic = 'heart';
     if (t === 'DRAW') p.draw = BLANK.slice();
     if (t === 'MUSIC') p.notes = [0, 2, 4, 7];
@@ -332,6 +341,14 @@
   function tidyMap() {
     if (!GROUNDS[state.map.ground]) state.map.ground = 'grass';
     Object.keys(state.map.obstacles).forEach((k) => { if (!OBSTACLES[state.map.obstacles[k]]) state.map.obstacles[k] = 'rock'; });
+    // ...and sounds that the micro:bit doesn't have.
+    const fix = (p) => {
+      if (!p) return;
+      if (p.t === 'SOUND' && !SOUNDS[p.snd]) p.snd = OLD_SOUNDS[p.snd] || 'happy';
+      if (p.t === 'IF') { fix(p.yes); fix(p.no); }
+    };
+    Object.values(state.programs).forEach((list) => (list || []).forEach(fix));
+    (state.bump || []).forEach(fix);
   }
   tidyMap();
 
@@ -1165,7 +1182,10 @@
     popBox.querySelectorAll('.map-ground .code-opt').forEach((b) => b.addEventListener('click', () => { state.map.ground = b.dataset.v; changed(false); }));
     popBox.querySelectorAll('.map-brush .code-opt').forEach((b) => b.addEventListener('click', () => { state.brush = b.dataset.v; save(); sync(); sfx.tap(); }));
     popBox.querySelector('.code-map-clear').addEventListener('click', () => {
+      // A fresh map: no obstacles, and Roversa back on its start square.
       state.map.obstacles = {};
+      resetRobot();
+      clearMarks();
       save();
       sfx.remove();
       say(tr('code.clearMap'));
@@ -1465,7 +1485,7 @@
       // Stop ends the whole program here, like pressing Stop on the robot:
       // in the bump rule it means "after a bump, stop" instead of carrying on.
       case 'STOP': run.stop = true; run.finished = true; return;
-      case 'SOUND': await playSound(SOUNDS[p.snd] || SOUNDS.party, p.n); return;
+      case 'SOUND': await playSound(SOUNDS[p.snd] || SOUNDS.happy, p.n); return;
       // A tune plays without changing the lights.
       case 'MUSIC':
         for (const k of p.notes || []) {
@@ -1545,7 +1565,7 @@
     renderButtons();
     // The lights keep the last picture, like on the robot.
     if (!stopped) sfx.goal();
-    if (resetAfter) { resetRobot(); clearMarks(); }
+    if (resetAfter) startOver();
     if (!state.view) setTimeout(() => { if (!run) screen.classList.remove('code-peek'); }, 1500);
   }
 
@@ -1568,21 +1588,31 @@
     if (run) return;
     start(true);
   });
+  // As in Adventures and Dice Quest: Start over puts Roversa back and empties
+  // the algorithm; Clear only empties the algorithm. (Go always starts from
+  // the start square, so there is no separate "back to start".)
+  function emptyAlgorithm() {
+    state.programs[state.level] = [];
+    if (state.level >= 4) { state.bump = null; target = 'main'; }
+    save();
+    renderAll();
+  }
+  function startOver() {
+    resetRobot();
+    clearMarks();
+    emptyAlgorithm();
+  }
   $('#code-reset').addEventListener('click', () => {
     if (run && run.stepping) { run.resetAfter = true; stop(); return; }
     if (run) return;
-    sfx.tap();
-    resetRobot();
-    clearMarks();
+    sfx.remove();
+    startOver();
   });
   $('#code-clear').addEventListener('click', () => {
     if (run) return;
     sfx.remove();
-    state.programs[state.level] = [];
-    if (state.level >= 4) { state.bump = null; target = 'main'; }
-    save();
-    resetRobot();
-    renderAll();
+    clearMarks();
+    emptyAlgorithm();
   });
   $('#code-eye').addEventListener('click', () => {
     state.view = !state.view;
