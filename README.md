@@ -331,12 +331,15 @@ with the browser, device type and country. The counting script loads only on
 quest.roversa.com (and the old github.io address), so PR previews and local
 copies aren't counted, and
 it skips quietly when an ad blocker or school filter blocks it (the game works
-the same). The game is one page, so on the real site each screen gets its own
-address (`adventures`, `level-3`, `tutorial`, `dice-quest`, `dice-quest-play`,
-`dice-quest-devices`, `dice-quest-devices-play`) and Cloudflare counts every
-screen change as a page view, listed by path. The browser's Back button works
-like the game's back and Home buttons. Refreshing or sharing one of those
-addresses opens the title screen through `404.html`.
+the same). The game is one page, so on the real site and on PR previews (`*.pages.dev`)
+each screen gets its own address (`adventures`, `level-3`, `tutorial`,
+`dice-quest`, `dice-quest-play`, `dice-quest-devices`, `dice-quest-devices-play`,
+`roversa-robot`, `roversa-robot-roll-5`, `roversa-robot-build-anything`,
+`roversa-code`) and Cloudflare counts every screen change as a page view,
+listed by path (on the real site only). The browser's Back button works like
+the game's back and Home buttons. Refreshing or sharing one of those addresses
+reopens that screen through `404.html`, except a Dice Quest game in progress,
+which opens the title screen (a game on several devices rejoins on its own).
 The numbers are in the Cloudflare dashboard under **Web analytics**.
 The site token is in `index.html`.
 

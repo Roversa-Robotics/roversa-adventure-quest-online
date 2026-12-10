@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <title>Roversa Adventure Quest</title>
   <!-- Each game screen has its own address for visitor counts (see README).
-       Refreshing or sharing one lands here. The main screens
-       (adventures, dice-quest, roversa-robot, roversa-code) reopen that screen; any other
-       address goes back to the game's start.
+       Refreshing or sharing one lands here. These screens reopen: adventures,
+       dice-quest, roversa-robot, roversa-robot-roll-5, roversa-robot-build-anything,
+       roversa-code, tutorial and level-N. Any other address (a Dice Quest game in
+       progress) goes back to the game's start.
        On quest.roversa.com the game is at the root (/level-3); on GitHub Pages
        it is in a folder (/roversa-adventure-quest-online/level-3). -->
   <script>
@@ -14,7 +15,8 @@
     var inFolder = /\.github\.io$/.test(location.hostname);
     var base = inFolder ? '/' + parts[1] + '/' : '/';
     var screen = (inFolder ? parts[2] : parts[1]) || '';
-    var main = ['adventures', 'dice-quest', 'roversa-robot', 'roversa-code'].indexOf(screen) >= 0;
+    var main = ['adventures', 'dice-quest', 'roversa-robot', 'roversa-code', 'roversa-robot-roll-5',
+      'roversa-robot-build-anything', 'tutorial'].indexOf(screen) >= 0 || /^level-\d+$/.test(screen);
     location.replace(base + location.search + (main && !location.hash ? '#' + screen : location.hash));
   </script>
 </head>

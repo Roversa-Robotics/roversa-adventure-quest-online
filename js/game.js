@@ -733,20 +733,21 @@
     document.dispatchEvent(new CustomEvent('roversa:screen', { detail: id }));
   }
 
-  // Visitor counts: the game is one page, so each screen gets its own address
-  // (for example .../level-3), which Cloudflare Web Analytics counts as a page
-  // view. Only on the real site (quest.roversa.com, and the old github.io
-  // address), where the counter runs. 404.html sends a refreshed or shared
-  // screen address back to the title screen.
-  const SITE_BASE = ['quest.roversa.com', 'roversa-robotics.github.io'].indexOf(location.hostname) >= 0
-    ? location.pathname.replace(/[^/]*$/, '') : null;
+  // Each screen gets its own address (for example .../level-3), so Reload and
+  // the browser's Back button work, and Cloudflare Web Analytics counts each
+  // screen as a page view. On the real site (quest.roversa.com, the old
+  // github.io address) and the Cloudflare preview builds (*.pages.dev), where
+  // 404.html turns a reloaded or shared screen address into a #link that
+  // openFromHash opens again.
+  const SITE_BASE = (['quest.roversa.com', 'roversa-robotics.github.io'].indexOf(location.hostname) >= 0 ||
+    /\.pages\.dev$/.test(location.hostname)) ? location.pathname.replace(/[^/]*$/, '') : null;
   function screenAddress(id) {
     if (id === 'levels') return 'adventures';
     if (id === 'quest-setup') return 'dice-quest';
     if (id === 'net') return 'dice-quest-devices';
     if (id === 'robot') return 'roversa-robot';
     if (id === 'code') return 'roversa-code';
-    if (id === 'game' && game.mode === 'robot') return 'roversa-robot-' + game.robotPlay;
+    if (id === 'game' && game.mode === 'robot') return game.robotPlay === 'roll' ? 'roversa-robot-roll-5' : 'roversa-robot-build-anything';
     if (id === 'game' && game.mode === 'level') {
       return game.level && game.level.stages ? 'tutorial' : 'level-' + (game.levelIndex + FIRST_NUM);
     }
@@ -757,7 +758,8 @@
     if (!SITE_BASE) return;
     const path = SITE_BASE + screenAddress(id);
     if (path === location.pathname) return;
-    try { history.pushState({ screen: id }, '', path + location.search + location.hash); } catch (e) { /* not allowed here */ }
+    // A #link that opened the game is done with: each screen has its own address.
+    try { history.pushState({ screen: id }, '', path + location.search); } catch (e) { /* not allowed here */ }
   }
   // The browser's Back button does what the game's own back or Home button does.
   window.addEventListener('popstate', () => {
@@ -4039,11 +4041,23 @@
     }
     const hash = new URLSearchParams(location.hash.slice(1));
     if (game.running || game.rolling) return false;
+    // A screen address that was reloaded or shared (see 404.html), like
+    // #roversa-robot-roll-5 or #level-3: take the # off, so the address is
+    // the screen's own again, then open it.
+    const screenLink = /^#([a-z0-9-]+)$/.exec(location.hash);
+    if (screenLink && SITE_BASE) {
+      try { history.replaceState(null, '', SITE_BASE + screenLink[1] + location.search); } catch (e) { /* sandboxed */ }
+    }
+    const lvl = screenLink && /^level-(\d+)$/.exec(screenLink[1]);
+    if (lvl) hash.set('level', lvl[1]);
+    if (screenLink && screenLink[1] === 'tutorial') hash.set('level', String(FIRST_NUM));
     closeModal();
     if (hash.has('level')) startLevel(Math.max(0, Math.min(LEVELS.length - 1, Number(hash.get('level')) - FIRST_NUM)));
     else if (hash.has('quest')) startQuest(hash.get('quest') === '2' ? 2 : 1);
     else if (hash.has('adventures')) { if (firstVisit()) startLevel(0); else show('levels'); }
     else if (hash.has('dice-quest')) show('quest-setup');
+    else if (hash.has('roversa-robot-roll-5')) startRobot('roll');
+    else if (hash.has('roversa-robot-build-anything')) startRobot('free');
     else if (hash.has('roversa-robot')) show('robot');
     else if (hash.has('roversa-code')) show('code');
   }
