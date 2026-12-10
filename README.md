@@ -49,13 +49,17 @@ Once installed (or after one visit), it also works offline.
   (each with a time limit), Make a tune and Draw a picture, plus the map
   settings. Level 4 adds When Roversa bumps and Yes or no. Tap a piece in the
   program to set it up with sliders, pictures or bells (no keyboard); press and
-  hold any piece to hear its name. It runs on the screen only for now: pictures
+  hold any piece to hear its name. Tapping the same piece again counts it up
+  (Forward three times makes Forward 3). It runs on the screen only for now: pictures
   show on a copy of Roversa's red 5x5 lights, sounds play on the device, and big
-  buttons stand in for the clap and shadow sensors (the microphone can listen
-  for claps). The map grows as Roversa drives past its edges. The map button
+  buttons stand in for the clap and shadow sensors. From Level 3 the microphone
+  button (bottom right of the map) listens for claps, and, where the browser
+  can recognize speech, for "dark" or "shadow" and "bump". The map grows as Roversa drives past its edges. The map button
   (bottom left of the map) clears the obstacles, and from Level 3 also sets the
-  size, walls (Roversa bumps into them), the ground and which obstacle a tap
-  puts down. A run stops with a curious "hmm" and a **?** at 100 moves, or when
+  size (5×5 up to 15×13), walls (Roversa bumps into them), the ground (Build
+  anything grass or one of the Adventures worlds) and which of that world's
+  obstacles a tap puts down. Only Show a picture and Draw a picture change the
+  lights; sensor prompts play over them and then go away. A run stops with a curious "hmm" and a **?** at 100 moves, or when
   a wait gives up. The eye button hides the map so the program gets the whole
   screen. Each level keeps its own program on the device; the saved data has a
   version number so later versions can upgrade it. Code: `js/code.js`.

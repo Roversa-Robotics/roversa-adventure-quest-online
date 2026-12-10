@@ -41,6 +41,8 @@
     .filter((t) => !(t === 'BEEP' && lv >= 2));
   const levelOf = (t) => Number(Object.keys(LEVEL_PIECES).find((n) => LEVEL_PIECES[n].includes(t)));
   const MOVES = ['F', 'B', 'L', 'R'];
+  // Pieces that count up when tapped again.
+  const COUNT_UP = ['F', 'B', 'L', 'R', 'BEEP', 'SOUND', 'WAIT'];
   // Pieces that can go in the bump rule: one simple action each.
   const SIMPLE = ['F', 'B', 'L', 'R', 'BEEP', 'SOUND', 'LOOK', 'DRAW', 'MUSIC', 'WAIT'];
 
@@ -77,6 +79,7 @@
   // The robot's 5x5 pictures. '#' is a light that is on. Some come in pairs
   // that make an animation in a loop, like the two hearts for a heartbeat.
   const PICTURES = {
+    blank: ['.....', '.....', '.....', '.....', '.....'],
     heart: ['.#.#.', '#####', '#####', '.###.', '..#..'],
     heartSmall: ['.....', '.#.#.', '.###.', '..#..', '.....'],
     smile: ['.....', '.#.#.', '.....', '#...#', '.###.'],
@@ -100,24 +103,12 @@
   };
   const PICTURE_IDS = Object.keys(PICTURES);
   const BLANK = ['.....', '.....', '.....', '.....', '.....'];
-  const BUG_PIC = ['.###.', '#...#', '..##.', '.....', '..#..'];
   // Sensor animations, three frames each, as on the robot (issue #138).
   const SUN = ['#.#.#', '.###.', '#####', '.###.', '#.#.#'];
   const FRAMES = {
     CLAP: [Array(5).fill('#...#'), Array(5).fill('.#.#.'), Array(5).fill('..#..')],
     SHADOW: [SUN, SUN.map((row, y) => [...row].map((c, x) => (x + y <= 2 ? '.' : c)).join('')), ['.....', '.....', '.....', '.....', '....#']],
     BUMP: [['....#', '....#', '##..#', '##..#', '....#'], ['....#', '....#', '.##.#', '.##.#', '....#'], ['....#', '....#', '..###', '..###', '....#']],
-  };
-  const DIGITS = {
-    1: ['..#..', '.##..', '..#..', '..#..', '.###.'],
-    2: ['.###.', '....#', '..##.', '.#...', '#####'],
-    3: ['####.', '....#', '..##.', '....#', '####.'],
-    4: ['..##.', '.#.#.', '#..#.', '#####', '...#.'],
-    5: ['#####', '#....', '####.', '....#', '####.'],
-    6: ['..##.', '.#...', '####.', '#...#', '.###.'],
-    7: ['#####', '....#', '...#.', '..#..', '.#...'],
-    8: ['.###.', '#...#', '.###.', '#...#', '.###.'],
-    9: ['.###.', '#...#', '.####', '....#', '.##..'],
   };
 
   // Sounds: emoji stand in for 8-bit icons for now (as in the mockups).
@@ -177,7 +168,12 @@
     if (num != null) icon = icon.replace(G.DOT, '');
     let badge = '';
     if (num != null) {
-      badge = '<circle cx="45" cy="53.3" r="8.6" fill="' + G.ICON_COLOR + '" stroke="' + dark + '" stroke-width="1.6"/>' +
+      // Counts sit in a circle, times (seconds) in a square.
+      const timer = set.key === 'limit' || t === 'WAIT';
+      const wide = num > 9 ? 2.4 : 0;
+      badge = (timer
+        ? '<rect x="' + (36.6 - wide) + '" y="44.9" width="' + (16.8 + 2 * wide) + '" height="16.8" rx="2.5" fill="' + G.ICON_COLOR + '" stroke="' + dark + '" stroke-width="1.6"/>'
+        : '<circle cx="45" cy="53.3" r="8.6" fill="' + G.ICON_COLOR + '" stroke="' + dark + '" stroke-width="1.6"/>') +
         '<text x="45" y="' + (num > 9 ? 57.4 : 58) + '" text-anchor="middle" font-family="Open Sans, sans-serif" font-weight="800" font-size="' + (num > 9 ? 10.5 : 13.5) + '" fill="' + dark + '" stroke="none">' + num + '</text>';
     }
     // A yes/no choice shows the sensor it listens to, small, in the corner.
@@ -227,7 +223,7 @@
 
   const KEY = 'roversa-code';
   const VERSION = 2;
-  const MAP_SIZES = { small: [5, 5], medium: [7, 5], large: [9, 7] };
+  const MAP_SIZES = { small: [5, 5], medium: [7, 5], large: [9, 7], xl: [11, 9], xxl: [13, 11], huge: [15, 13] };
   const newMap = () => ({ size: 'medium', walls: false, ground: 'grass', obstacles: {} });
   const state = {
     v: VERSION,
@@ -236,7 +232,7 @@
     programs: { 1: [], 2: [], 3: [], 4: [] },
     bump: null, // Level 4: the "When Roversa bumps" rule, a list of pieces, or null
     map: newMap(),
-    brush: 'rock', // the obstacle a tap on the map puts down
+    brush: 'rock', // the obstacle a tap on the map puts down (one of the ground's)
   };
   // Upgrades a save from an older version of Roversa Code.
   function upgrade(saved) {
@@ -311,55 +307,51 @@
   // the map grows as Roversa drives past its edges: the view zooms out to
   // keep the whole route in sight. With walls, Roversa bumps into the edges.
 
+  // Grounds and obstacles come from the game's own maps: the Build anything
+  // grass and the three Adventures worlds, each with its own obstacles.
   const GROUNDS = {
-    grass: { fill: '#3d8b3d', line: 'rgba(0, 0, 0, 0.2)', route: 'rgba(255, 255, 255, 0.85)' },
-    sand: { fill: '#d8bf7e', line: 'rgba(90, 60, 20, 0.25)', route: 'rgba(80, 50, 20, 0.75)' },
-    floor: { fill: '#8d93ad', line: 'rgba(255, 255, 255, 0.35)', route: 'rgba(255, 255, 255, 0.9)' },
-    snow: { fill: '#e3edf5', line: 'rgba(60, 90, 130, 0.25)', route: 'rgba(40, 60, 110, 0.7)' },
+    grass: { line: 'rgba(0, 0, 0, 0.16)', route: 'rgba(255, 255, 255, 0.85)', obstacles: ['rock', 'tree', 'water'] },
+    pond: { line: 'rgba(40, 110, 100, 0.22)', route: 'rgba(30, 80, 90, 0.75)', obstacles: ['lily', 'cattails'] },
+    island: { line: 'rgba(40, 60, 40, 0.2)', route: 'rgba(43, 36, 28, 0.75)', obstacles: ['mountain', 'pine', 'ocean'] },
+    sea: { line: 'rgba(255, 255, 255, 0.2)', route: 'rgba(255, 255, 255, 0.85)', obstacles: ['coral', 'seastar', 'reef'] },
   };
   const GROUND_IDS = Object.keys(GROUNDS);
+  // Each obstacle is a square of its world's map: the world and its map letter.
+  const OBSTACLES = {
+    rock: ['grass', 'R'], tree: ['grass', 'T'], water: ['grass', 'W'],
+    lily: ['pond', 'L'], cattails: ['pond', 'V'],
+    mountain: ['island', 'M'], pine: ['island', 'P'], ocean: ['island', 'O'],
+    coral: ['sea', '%'], seastar: ['sea', '*'], reef: ['sea', '#'],
+  };
+  const groundOf = () => GROUNDS[state.map.ground] || GROUNDS.grass;
+  const brushFor = () => (groundOf().obstacles.includes(state.brush) ? state.brush : groundOf().obstacles[0]);
+  // Older saves had other grounds and obstacles.
+  function tidyMap() {
+    if (!GROUNDS[state.map.ground]) state.map.ground = 'grass';
+    Object.keys(state.map.obstacles).forEach((k) => { if (!OBSTACLES[state.map.obstacles[k]]) state.map.obstacles[k] = 'rock'; });
+  }
+  tidyMap();
 
-  // Obstacles, drawn on a 16-pixel tile and scaled up for the pixel look.
-  function tile(draw) {
-    const c = document.createElement('canvas');
-    c.width = 16;
-    c.height = 16;
-    draw(c.getContext('2d'));
+  // Tiles are drawn once and kept: a few patterns per ground, picked by square.
+  const tiles = new Map();
+  const seedAt = (x, y) => (((x * 73856093) ^ (y * 19349663)) >>> 0) % 12;
+  function tileFor(world, ch, x, y, near) {
+    const seed = seedAt(x, y) + 1;
+    // Ocean and reef join up with their neighbours, so their key has the sides.
+    const sides = ch === 'O' || ch === '#' ? [near(0, -1), near(1, 0), near(0, 1), near(-1, 0)].join('') : '';
+    const key = world + ch + seed + sides;
+    let c = tiles.get(key);
+    if (!c) {
+      if (world === 'grass') {
+        c = ch === 'S' ? SP.startPad(seed) : ch === 'R' ? SP.rock(seed) : ch === 'T' ? SP.tree(seed) : ch === 'W' ? SP.water(seed, 0) : SP.grass(seed);
+      } else c = SP.worldTile(world, ch, seed, near);
+      tiles.set(key, c);
+    }
     return c;
   }
-  const rect = (g, color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
-  const OBSTACLES = {
-    rock: tile((g) => {
-      rect(g, 'rgba(0,0,0,0.25)', 3, 13, 11, 2);
-      rect(g, '#3c3f47', 3, 4, 10, 9); rect(g, '#3c3f47', 2, 6, 12, 6); rect(g, '#3c3f47', 5, 3, 6, 1);
-      rect(g, '#8d929e', 4, 5, 8, 7); rect(g, '#8d929e', 3, 7, 10, 4);
-      rect(g, '#6b707c', 7, 9, 6, 3); rect(g, '#c3c7cf', 5, 5, 3, 2);
-    }),
-    crate: tile((g) => {
-      rect(g, 'rgba(0,0,0,0.25)', 3, 14, 12, 1);
-      rect(g, '#5a3510', 2, 2, 12, 12);
-      [3, 7, 11].forEach((y) => { rect(g, '#d39a52', 3, y, 10, 2); rect(g, '#a8682a', 3, y + 2, 10, 1); });
-      rect(g, '#5a3510', 3, 6, 10, 1); rect(g, '#5a3510', 3, 10, 10, 1);
-    }),
-    cone: tile((g) => {
-      rect(g, '#3a3a3e', 2, 13, 12, 2);
-      rect(g, '#f56a00', 7, 2, 2, 2); rect(g, '#f56a00', 6, 4, 4, 2);
-      rect(g, '#ffffff', 6, 6, 4, 2); rect(g, '#f56a00', 5, 8, 6, 2);
-      rect(g, '#ffffff', 5, 10, 6, 1); rect(g, '#f56a00', 4, 11, 8, 2);
-    }),
-    tree: tile((g) => {
-      rect(g, 'rgba(0,0,0,0.25)', 3, 14, 10, 1);
-      rect(g, '#6d4c2f', 7, 10, 2, 4);
-      rect(g, '#1b5e20', 3, 3, 10, 8); rect(g, '#1b5e20', 4, 2, 8, 10);
-      rect(g, '#2f7d32', 4, 3, 8, 7); rect(g, '#4caf50', 5, 4, 3, 2);
-    }),
-  };
-  const OBSTACLE_IDS = Object.keys(OBSTACLES);
-  const START_PAD = tile((g) => {
-    rect(g, '#7f7863', 1, 1, 14, 14);
-    rect(g, '#c9c2a8', 2, 2, 12, 11);
-    rect(g, '#a69e82', 2, 13, 12, 1);
-  });
+  // A picture of one obstacle on its own, for the map pop-up.
+  const obstacleTile = (id) => tileFor(OBSTACLES[id][0], OBSTACLES[id][1], 3, 5, () => '.');
+  const groundTile = (id) => tileFor(id, '.', 2, 3, () => '.');
 
   const T = SP.SIZE;
   const SCALE = 4;
@@ -411,7 +403,8 @@
     if (!screen.classList.contains('active') || !robot.sprite) return;
     const g = bctx;
     const W = board.width, H = board.height;
-    const ground = GROUNDS[state.map.ground] || GROUNDS.grass;
+    const ground = groundOf();
+    const world = state.map.ground in GROUNDS ? state.map.ground : 'grass';
     const to = camTarget();
     if (!cam) cam = Object.assign({}, to);
     cam.x += (to.x - cam.x) * 0.08;
@@ -422,29 +415,46 @@
     view = { k, ox, oy };
     g.imageSmoothingEnabled = false;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = ground.fill;
+    g.fillStyle = '#0e1024';
     g.fillRect(0, 0, W, H);
     g.setTransform(k, 0, 0, k, ox, oy);
-    // Grid lines over the part in view.
+    // The ground, square by square, over the part in view, then the start
+    // and the obstacles (each drawn as a square of its own world).
     const left = Math.floor(-ox / k / S) - 1, right = Math.ceil((W - ox) / k / S) + 1;
     const top = Math.floor(-oy / k / S) - 1, bottom = Math.ceil((H - oy) / k / S) + 1;
+    const obs = state.map.obstacles;
+    const near = (x, y, w) => (dx, dy) => {
+      const o = obs[(x + dx) + ',' + (y + dy)];
+      return o && OBSTACLES[o] && OBSTACLES[o][0] === w ? OBSTACLES[o][1] : '.';
+    };
+    for (let y = top; y <= bottom; y++) {
+      for (let x = left; x <= right; x++) {
+        const o = obs[x + ',' + y];
+        let t;
+        if (o && OBSTACLES[o]) t = tileFor(OBSTACLES[o][0], OBSTACLES[o][1], x, y, near(x, y, OBSTACLES[o][0]));
+        else if (x === START.x && y === START.y) t = tileFor(world, 'S', x, y, near(x, y, world));
+        else t = tileFor(world, '.', x, y, near(x, y, world));
+        g.drawImage(t, x * S, y * S, S, S);
+      }
+    }
+    // Grid lines, so squares are easy to count.
     const line = Math.max(2, 1.5 / k);
     g.fillStyle = ground.line;
     for (let x = left; x <= right; x++) g.fillRect(x * S - line / 2, top * S, line, (bottom - top) * S);
     for (let y = top; y <= bottom; y++) g.fillRect(left * S, y * S - line / 2, (right - left) * S, line);
-    // Walls: brick-red edges.
+    // Walls: brick-red edges, with the outside dimmed.
     if (state.map.walls) {
       const [w, h] = mapSize();
+      g.fillStyle = 'rgba(14, 16, 36, 0.6)';
+      g.fillRect(left * S, top * S, (right - left + 1) * S, -top * S);
+      g.fillRect(left * S, h * S, (right - left + 1) * S, (bottom - h + 1) * S);
+      g.fillRect(left * S, 0, -left * S, h * S);
+      g.fillRect(w * S, 0, (right - w + 1) * S, h * S);
       const t = S * 0.12;
       g.fillStyle = '#a8432f';
       g.fillRect(-t, -t, w * S + 2 * t, t); g.fillRect(-t, h * S, w * S + 2 * t, t);
       g.fillRect(-t, 0, t, h * S); g.fillRect(w * S, 0, t, h * S);
     }
-    g.drawImage(START_PAD, START.x * S, START.y * S, S, S);
-    Object.keys(state.map.obstacles).forEach((key) => {
-      const [x, y] = key.split(',').map(Number);
-      g.drawImage(OBSTACLES[state.map.obstacles[key]] || OBSTACLES.rock, x * S, y * S, S, S);
-    });
     const c = (v) => (v + 0.5) * S;
     g.save();
     g.strokeStyle = ground.route;
@@ -496,7 +506,7 @@
     if ((x === START.x && y === START.y) || (x === robot.x && y === robot.y)) return;
     const key = x + ',' + y;
     if (state.map.obstacles[key]) delete state.map.obstacles[key];
-    else state.map.obstacles[key] = state.level >= 3 ? state.brush : 'rock';
+    else state.map.obstacles[key] = brushFor();
     save();
     sfx.tap();
   });
@@ -523,7 +533,7 @@
     route = [{ x: START.x, y: START.y }];
     dots = [];
     bubble = null;
-    showLeds(BLANK);
+    showPicture(BLANK);
   }
 
   // ---------- The robot's 5x5 lights (red only, like the micro:bit) ----------
@@ -535,10 +545,15 @@
     const cells = ledsEl.children;
     rows.join('').split('').forEach((ch, i) => { cells[i].className = ch === '#' ? 'lit' : ''; });
   }
+  // Only the screen pieces (Show a picture, Draw a picture) change what the
+  // display shows. A sensor prompt plays over it, then the display goes back.
+  let screenPic = BLANK;
   function showLeds(rows) {
     if (ledAnim) { clearInterval(ledAnim); ledAnim = null; }
     paintLeds(rows);
   }
+  function showPicture(rows) { screenPic = rows; showLeds(rows); }
+  const restoreLeds = () => showLeds(screenPic);
   function animateLeds(frames) {
     let k = 0;
     showLeds(frames[0]);
@@ -664,6 +679,11 @@
     $('#code-map').setAttribute('aria-label', tr('code.map'));
     $('#code-map').setAttribute('title', tr('code.map'));
     $('#code-map').disabled = Boolean(run);
+    const micTop = $('#code-mic');
+    micTop.hidden = state.level < 3 || !micSupported();
+    micTop.innerHTML = icon.mic;
+    micTop.setAttribute('aria-label', tr(speechSupported() ? 'code.micWords' : 'code.mic'));
+    micTop.setAttribute('title', tr(speechSupported() ? 'code.micWords' : 'code.mic'));
     $('#code-eye').innerHTML = state.view ? icon.eye : icon.eyeOff;
     $('#code-eye').setAttribute('aria-pressed', String(state.view));
     document.querySelectorAll('[data-code-level]').forEach((b) => {
@@ -714,6 +734,20 @@
     if (total >= MAX_PIECES) { hmm(tr('code.bug.full')); return; }
     if (t === 'LOOP' && insideLoop(list, pos)) { hmm(tr('code.bug.nest')); return; }
     const p = newPiece(t);
+    // Tapping the same piece again counts it up, like pressing a robot
+    // button again: Forward, Forward, Forward makes one Forward 3.
+    const last = list[list.length - 1];
+    if (at == null && COUNT_UP.includes(t) && last && last.t === t && last.snd === p.snd && last.n < 9) {
+      const up = Object.assign({}, last, { n: last.n + 1 });
+      const test = list.slice(0, -1).concat([up]);
+      if (row === 'main' && moveTotal(test) > MAX_MOVES) { hmm(tr('code.bug.moves')); return; }
+      last.n++;
+      sfx.drop();
+      save();
+      renderAll();
+      say(String(last.n));
+      return;
+    }
     const next = list.slice(0, pos).concat([p], list.slice(pos));
     if (row === 'main' && moveTotal(next) > MAX_MOVES) { hmm(tr('code.bug.moves')); return; }
     list.splice(pos, 0, p);
@@ -988,7 +1022,20 @@
       body.insertAdjacentHTML('beforeend', '<div class="code-choices sensors">' + ['CLAP', 'SHADOW'].map((s) =>
         '<button class="code-opt sensor" type="button" data-s="' + s + '" aria-label="' + tr('code.p.' + s) + '">' + pieceSvg({ t: s }) + '</button>').join('') + '</div>');
       slider(body, d, fits, refresh, tr('code.listenFor'));
-      body.insertAdjacentHTML('beforeend', pickRow('yes') + pickRow('no'));
+      body.insertAdjacentHTML('beforeend', pickRow('yes') + pickRow('no') + '<div class="code-if-edit" hidden></div>');
+      // The piece picked for a side is set up right here, under the rows.
+      const editBox = body.querySelector('.code-if-edit');
+      const edit = (k) => {
+        const q = d[k];
+        editBox.hidden = !q || !(SETTINGS[q.t] || q.t === 'LOOK');
+        if (editBox.hidden) return;
+        editBox.innerHTML = '<p class="code-if-edit-h"><span class="piece cpiece">' + pieceSvg(q) + '</span>' + tr('code.' + k) + '</p>';
+        const sideRefresh = () => { editBox.querySelector('.piece').innerHTML = pieceSvg(q); refresh(); };
+        const inner = document.createElement('div');
+        editBox.appendChild(inner);
+        fillPopup(inner, q, sideRefresh, (q2) => fits(Object.assign({}, d, { [k]: q2 })));
+        editBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      };
       const sync = () => {
         body.querySelectorAll('.sensor').forEach((b) => b.classList.toggle('on', b.dataset.s === d.sensor));
         ['yes', 'no'].forEach((k) => body.querySelectorAll('[data-side="' + k + '"] .code-opt').forEach((b) =>
@@ -996,9 +1043,12 @@
       };
       body.querySelectorAll('.sensor').forEach((b) => b.addEventListener('click', () => { d.sensor = b.dataset.s; sync(); refresh(); sfx.tap(); say(tr('code.p.' + d.sensor)); }));
       ['yes', 'no'].forEach((k) => body.querySelectorAll('[data-side="' + k + '"] .code-opt').forEach((b) => b.addEventListener('click', () => {
+        // Tapping the piece already picked just opens its settings again.
+        if (d[k] && d[k].t === b.dataset.t) { edit(k); sfx.tap(); return; }
         const q = b.dataset.t ? newPiece(b.dataset.t) : null;
         if (!fits(Object.assign({}, d, { [k]: q }))) { hmm(tr('code.bug.moves')); return; }
         d[k] = q; sync(); refresh(); sfx.tap();
+        edit(k);
         say(tr('code.' + k) + ': ' + (q ? pieceName(q) : tr('code.nothing')));
       })));
       sync();
@@ -1063,7 +1113,7 @@
   function mapPopup() {
     if (run) return;
     const full = state.level >= 3;
-    const swatch = (id) => '<span class="code-swatch" style="background:' + GROUNDS[id].fill + '"></span>';
+    const swatch = (id) => '<canvas class="code-obst" width="16" height="16" data-g="' + id + '"></canvas>';
     const obst = (id) => '<canvas class="code-obst" width="16" height="16" data-o="' + id + '"></canvas>';
     const sizeIcon = (id) => { const [w, h] = MAP_SIZES[id]; return '<span class="code-size" style="--w:' + w + ';--h:' + h + '"></span><b>' + w + '×' + h + '</b>'; };
     const row = (cls, label, ids, inner, aria) => '<p class="code-pop-sub">' + label + '</p><div class="code-choices ' + cls + '">' +
@@ -1073,19 +1123,16 @@
         ? row('map-size', tr('code.mapSize'), Object.keys(MAP_SIZES), sizeIcon, (id) => tr('code.size.' + id)) +
           row('map-walls', tr('code.edges'), ['open', 'walls'], (id) => '<span class="code-edge ' + id + '"></span>', (id) => tr('code.edge.' + id)) +
           row('map-ground', tr('code.ground'), GROUND_IDS, swatch, (id) => tr('code.gr.' + id)) +
-          row('map-brush', tr('code.obstacle'), OBSTACLE_IDS, obst, (id) => tr('code.ob.' + id))
+          row('map-brush', tr('code.obstacle'), groundOf().obstacles, obst, (id) => tr('code.ob.' + id))
         : '') +
       '<div class="code-pop-acts">' +
       '<button class="btn red code-map-clear" type="button">' + icon.eraser + '<span class="code-wipe-word">' + tr('code.clearMap') + '</span></button>' +
       '<button class="btn green code-pop-ok" type="button" aria-label="' + tr('code.done') + '">' + icon.check + '</button></div>';
     popBox.querySelectorAll('canvas.code-obst').forEach((c) => {
-      const g = c.getContext('2d');
-      g.fillStyle = (GROUNDS[state.map.ground] || GROUNDS.grass).fill;
-      g.fillRect(0, 0, 16, 16);
-      g.drawImage(OBSTACLES[c.dataset.o], 0, 0);
+      c.getContext('2d').drawImage(c.dataset.g ? groundTile(c.dataset.g) : obstacleTile(c.dataset.o), 0, 0);
     });
     const sync = () => {
-      const on = { 'map-size': state.map.size, 'map-walls': state.map.walls ? 'walls' : 'open', 'map-ground': state.map.ground, 'map-brush': state.brush };
+      const on = { 'map-size': state.map.size, 'map-walls': state.map.walls ? 'walls' : 'open', 'map-ground': state.map.ground, 'map-brush': brushFor() };
       Object.keys(on).forEach((cls) => popBox.querySelectorAll('.' + cls + ' .code-opt').forEach((b) => b.classList.toggle('on', b.dataset.v === on[cls])));
     };
     const changed = (resize) => {
@@ -1136,7 +1183,7 @@
         '<button class="btn code-sense" type="button"><span class="piece big">' + pieceSvg({ t: kind }) + '</span>' +
         '<span class="code-sense-word">' + tr(isClap ? 'code.clapNow' : 'code.shadowNow') + '</span></button>' +
         '<div class="code-sense-side"><span class="code-timer"><i></i></span>' +
-        (isClap && navigator.mediaDevices && navigator.mediaDevices.getUserMedia
+        (micSupported() && (isClap || speechSupported())
           ? '<button class="icon-btn code-mic' + (mic ? ' on' : '') + '" type="button" aria-pressed="' + Boolean(mic) + '" aria-label="' + tr('code.mic') + '" title="' + tr('code.mic') + '">' + icon.mic + '</button>' : '') +
         '</div></div>';
       sensorEl.hidden = false;
@@ -1144,17 +1191,56 @@
       listening.tick = setInterval(() => { bar.style.width = Math.max(0, 100 - ((Date.now() - t0) / ms) * 100) + '%'; }, 100);
       sensorEl.querySelector('.code-sense').addEventListener('click', () => done(true));
       const micBtn = sensorEl.querySelector('.code-mic');
-      if (micBtn) micBtn.addEventListener('click', () => toggleMic(micBtn));
+      if (micBtn) micBtn.addEventListener('click', () => toggleMic());
       say(tr(isClap ? 'code.clapNow' : 'code.shadowNow'));
     });
   }
   function stopListening() { if (listening) listening.done(false); }
 
-  async function toggleMic(btn) {
+  // The microphone hears claps, and where the browser can recognize speech,
+  // words too: "dark" or "shadow" for the shadow sensor, "bump" for a bump.
+  const micSupported = () => Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const speechSupported = () => Boolean(Speech);
+  const WORDS = {
+    CLAP: /\b(clap|claps|aplauso|aplaudir|palmada)/i,
+    SHADOW: /\b(dark|darkness|shadow|oscur|sombra|noche)/i,
+    BUMP: /\b(bump|bumped|crash|choque|choca|chocar|golpe)/i,
+  };
+  // Whether the words did something.
+  function heardWords(text) {
+    if (!mic) return false;
+    if (listening && WORDS[listening.kind].test(text)) { listening.done(true); return true; }
+    if (run && bumpOn() && WORDS.BUMP.test(text)) { run.voiceBump = true; return true; }
+    return false;
+  }
+  function startSpeech() {
+    if (!Speech || !mic) return;
+    const rec = new Speech();
+    rec.lang = I18N.speechLang || 'en-US';
+    rec.continuous = true;
+    rec.interimResults = true;
+    const fired = new Set();
+    rec.onresult = (e) => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        // One spoken word counts once, even as the browser's guess gets better.
+        if (!fired.has(i) && heardWords(e.results[i][0].transcript)) fired.add(i);
+      }
+    };
+    // Browsers stop listening after a while: start again while the mic is on.
+    rec.onend = () => { if (mic && mic.rec === rec) setTimeout(startSpeech, 250); };
+    rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') mic.rec = null; };
+    mic.rec = rec;
+    try { rec.start(); } catch (err) { /* already running */ }
+  }
+
+  async function toggleMic() {
     if (mic) {
       mic.stream.getTracks().forEach((tk) => tk.stop());
       cancelAnimationFrame(mic.raf);
+      const rec = mic.rec;
       mic = null;
+      if (rec) try { rec.abort(); } catch (err) { /* stopped */ }
     } else {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } });
@@ -1163,7 +1249,7 @@
         const analyser = ac.createAnalyser();
         analyser.fftSize = 1024;
         ac.createMediaStreamSource(stream).connect(analyser);
-        mic = { stream, analyser, buf: new Float32Array(analyser.fftSize), quiet: 0.02, last: 0 };
+        mic = { stream, analyser, buf: new Float32Array(analyser.fftSize), quiet: 0.02, last: 0, rec: null };
         const listen = () => {
           if (!mic) return;
           mic.analyser.getFloatTimeDomainData(mic.buf);
@@ -1179,13 +1265,17 @@
           mic.raf = requestAnimationFrame(listen);
         };
         listen();
+        startSpeech();
       } catch (e) {
         hmm(tr('code.micNo'));
       }
     }
-    btn.classList.toggle('on', Boolean(mic));
-    btn.setAttribute('aria-pressed', String(Boolean(mic)));
+    document.querySelectorAll('.code-mic').forEach((b) => {
+      b.classList.toggle('on', Boolean(mic));
+      b.setAttribute('aria-pressed', String(Boolean(mic)));
+    });
   }
+  $('#code-mic').addEventListener('click', () => { sfx.tap(); toggleMic(); });
 
   // ---------- Running a program ----------
 
@@ -1244,12 +1334,20 @@
   // A program problem: one signal, a curious "hmm" and a "?" (never a sad face).
   async function bug(text) {
     bubble = true;
-    showLeds(BUG_PIC);
     hmm(text);
     if (run) run.stop = true;
   }
 
+  // A spoken "bump" works like Roversa bumping into something.
+  async function voiceBump() {
+    if (!run.voiceBump || run.bumping) return;
+    run.voiceBump = false;
+    await bumped();
+  }
+
   async function oneMove(cmd) {
+    await voiceBump();
+    if (run.stop) return false;
     if (run.moves >= MAX_MOVES) { await bug(tr('code.bug.moves')); return false; }
     run.moves++;
     if (cmd === 'L' || cmd === 'R') {
@@ -1281,7 +1379,7 @@
     run.bumping = true;
     animateLeds(FRAMES.BUMP);
     await sleep(700);
-    showLeds(BLANK);
+    restoreLeds();
     for (let k = 0; k < state.bump.length && !run.stop; k++) {
       mark(k, 'bump');
       await doPiece(state.bump[k]);
@@ -1314,26 +1412,21 @@
           await sleep(playNotes([[NOTE[k], 0.32]], 'triangle', 0.2));
         }
         return;
-      case 'LOOK': showLeds(PICTURES[p.pic] || PICTURES.heart); await sleep(500); return;
-      case 'DRAW': showLeds(p.draw || BLANK); await sleep(500); return;
-      case 'WAIT':
-        for (let s = p.n; s > 0 && !run.stop; s--) {
-          showLeds(DIGITS[s]);
-          await sleep(1000);
-        }
-        showLeds(BLANK);
-        return;
+      case 'LOOK': showPicture(PICTURES[p.pic] || PICTURES.heart); await sleep(500); return;
+      case 'DRAW': showPicture(p.draw || BLANK); await sleep(500); return;
+      // Waiting leaves the display alone: a picture may be showing.
+      case 'WAIT': await sleep(p.n * 1000); return;
       case 'CLAP': case 'SHADOW': {
         animateLeds(FRAMES[p.t]);
         const heard = await waitSensor(p.t, (p.limit || 30) * 1000);
-        showLeds(BLANK);
+        restoreLeds();
         if (!heard && !run.stop) await bug(tr('code.bug.timeout', { n: p.limit || 30 }));
         return;
       }
       case 'IF': {
         animateLeds(FRAMES[p.sensor]);
         const heard = await waitSensor(p.sensor, (p.limit || 4) * 1000);
-        showLeds(BLANK);
+        restoreLeds();
         if (run.stop) return;
         const q = heard ? p.yes : p.no;
         const el = programEl.querySelector('.cpiece[data-row="main"][data-i="' + run.at + '"]');
@@ -1365,6 +1458,8 @@
         run.gate = null;
         if (run.stop) break;
       }
+      await voiceBump();
+      if (run.stop) break;
       run.at = it.i;
       mark(it.i, 'main', it.loop);
       if (it.bug === 'end') { await bug(tr('code.bug.end')); break; }
@@ -1459,5 +1554,5 @@
   if (screen.classList.contains('active')) { resetRobot(); renderAll(); }
 
   // For tests.
-  globalThis.RoversaCode = { plan, moveTotal, loopEnd, insideLoop, newPiece, upgrade, state };
+  globalThis.RoversaCode = { plan, moveTotal, loopEnd, insideLoop, newPiece, upgrade, state, robot };
 })();

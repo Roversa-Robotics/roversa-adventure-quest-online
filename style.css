@@ -729,6 +729,9 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 .code-l1 .code-label { display: none; }
 .code-map-btn { position: absolute; left: 6px; bottom: 6px; width: 44px; height: 44px; display: grid; place-items: center; background: rgba(47, 53, 102, 0.9); }
 .code-map-btn svg { width: 26px; height: 26px; }
+.code-map-btn.code-mic-btn { left: auto; right: 6px; }
+.code-map-btn[hidden] { display: none; }
+.code-mic-btn.on { background: #1d7a3f; color: #fff; }
 .code-row {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px 0;
   min-height: calc(var(--piece) * 0.83 + 16px);
@@ -783,6 +786,7 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
   .code-actions { grid-template-columns: 2fr 1fr; }
 }
 /* Set-up pop-ups */
+#code-pop-box { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
 .code-l1 .code-pop-h { display: none; }
 .code-pop-piece { display: flex; justify-content: center; margin-bottom: 10px; }
 .code-pop-piece .piece.big, .code-sense .piece.big { width: 112px; height: 93px; margin: 0; cursor: default; }
@@ -818,7 +822,7 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 .code-wipe-word { font-size: 11px; }
 .code-map-clear svg { width: 26px; height: 26px; }
 .code-opt b { font: 700 13px var(--body); color: var(--text); display: block; margin-top: 4px; }
-.code-size { display: block; margin: 2px auto 0; width: calc(var(--w) * 6px); height: calc(var(--h) * 6px); background: #3d8b3d; border: 2px solid var(--edge);
+.code-size { display: block; margin: 2px auto 0; width: calc(var(--w) * 4px); height: calc(var(--h) * 4px); background: #3d8b3d; border: 2px solid var(--edge);
   background-image: linear-gradient(rgba(0,0,0,.25) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,.25) 1px, transparent 1px); background-size: 6px 6px; }
 .code-edge { display: block; width: 44px; height: 32px; background: #3d8b3d; }
 .code-edge.open { border: 3px dashed rgba(255,255,255,.6); }
@@ -856,6 +860,10 @@ canvas.code-obst { display: block; width: 40px; height: 40px; image-rendering: p
 .code-choices.sensors svg { width: 76px; height: 63px; display: block; }
 .code-if-pick { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: 14px; }
 .code-if-pick em { width: 100%; font: 700 15px var(--body); font-style: normal; color: var(--yellow); }
+.code-if-edit { margin-top: 14px; padding: 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.22); }
+.code-if-edit-h { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 4px; font: 700 15px var(--body); color: var(--yellow); }
+.code-if-edit-h .piece { width: 54px; height: 45px; margin: 0; cursor: default; }
+.code-if-edit .code-choices.pics { max-height: 170px; }
 .code-opt.small { width: 52px; height: 46px; padding: 2px; }
 .code-opt.small svg { width: 100%; height: 100%; display: block; }
 .code-opt.small.none { border-style: dashed; }
