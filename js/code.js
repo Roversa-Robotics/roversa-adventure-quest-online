@@ -1213,7 +1213,7 @@
       if (micBtn) micBtn.addEventListener('click', () => toggleMic());
       const camBtn = sensorEl.querySelector('.code-cam');
       if (camBtn) camBtn.addEventListener('click', () => toggleCamera());
-      if (eye && !isClap) sensorEl.querySelector('.code-sense-side').appendChild(eye.video);
+      if (eye && !isClap) sensorEl.querySelector('.code-sense-side').insertAdjacentHTML('beforeend', meterHtml);
       say(tr(isClap ? 'code.clapNow' : 'code.shadowNow'));
     });
   }
@@ -1263,10 +1263,15 @@
   }
   $('#code-mic').addEventListener('click', () => { sfx.tap(); toggleMic(); });
 
-  // The camera as a light sensor, like the robot's lights measuring light:
-  // the picture's average brightness is checked a few times a second, and a
-  // sudden drop well below the usual level (a hand over the camera) is a shadow.
+  // The camera as a light sensor, like the robot's lights measuring light.
+  // The picture is never shown or kept: a few times a second it is shrunk to
+  // a tiny grid, and only two numbers are read from it, how bright it is and
+  // how much detail it has. A hand over the camera makes it darker, or (when
+  // the camera brightens itself) flat and blurry, so either counts as a shadow.
+  // The prompt shows a light meter instead of the picture.
   let eye = null;
+  const meterHtml = '<span class="code-light" aria-hidden="true"><i></i><b></b></span>';
+  const SHADOW_AT = 0.65; // darker than this share of the usual light
   async function toggleCamera() {
     if (eye) {
       eye.stream.getTracks().forEach((tk) => tk.stop());
@@ -1277,36 +1282,53 @@
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 160, height: 120 } });
         const video = document.createElement('video');
-        video.className = 'code-cam-view';
+        video.className = 'code-cam-hidden';
         video.muted = true;
         video.playsInline = true;
         video.setAttribute('playsinline', '');
         video.srcObject = stream;
+        document.body.appendChild(video);
         await video.play().catch(() => {});
         const c = document.createElement('canvas');
-        c.width = 32; c.height = 24;
+        c.width = 16; c.height = 12;
         const g = c.getContext('2d', { willReadFrequently: true });
-        eye = { stream, video, usual: null, dark: 0 };
+        eye = { stream, video, usual: null, usualDetail: null, dark: 0, frames: 0 };
         eye.tick = setInterval(() => {
           if (!eye || video.readyState < 2) return;
           g.drawImage(video, 0, 0, c.width, c.height);
           const px = g.getImageData(0, 0, c.width, c.height).data;
-          let sum = 0;
-          for (let k = 0; k < px.length; k += 4) sum += px[k] * 0.3 + px[k + 1] * 0.59 + px[k + 2] * 0.11;
-          const light = sum / (px.length / 4);
-          if (eye.usual == null) eye.usual = light;
-          const shadow = light < Math.max(eye.usual * 0.5, 4) && eye.usual > 12;
+          const n = px.length / 4;
+          let sum = 0, sq = 0;
+          for (let k = 0; k < px.length; k += 4) {
+            const v = px[k] * 0.3 + px[k + 1] * 0.59 + px[k + 2] * 0.11;
+            sum += v; sq += v * v;
+          }
+          const light = sum / n;
+          const detail = Math.sqrt(Math.max(0, sq / n - light * light));
+          eye.frames++;
+          if (eye.usual == null) { eye.usual = light; eye.usualDetail = detail; }
+          const ratio = light / Math.max(eye.usual, 1);
+          const flat = detail / Math.max(eye.usualDetail, 1);
+          const shadow = eye.frames > 3 && (light < 20 || ratio < SHADOW_AT || (flat < 0.45 && ratio < 0.95));
           eye.dark = shadow ? eye.dark + 1 : 0;
-          // The usual level follows slow changes in the room, but not the shadow.
-          if (!shadow) eye.usual = eye.usual * 0.9 + light * 0.1;
+          // The usual level follows slow changes in the room, but not a shadow.
+          if (!shadow) {
+            eye.usual = eye.usual * 0.9 + light * 0.1;
+            eye.usualDetail = eye.usualDetail * 0.9 + detail * 0.1;
+          }
+          // The meter: how much light gets in, with a mark where shadow starts.
+          const level = shadow ? Math.min(ratio, flat, SHADOW_AT) * 0.8 : Math.min(1, ratio);
+          sensorEl.querySelectorAll('.code-light i').forEach((el) => { el.style.width = Math.round(level * 100) + '%'; });
+          sensorEl.querySelectorAll('.code-light').forEach((el) => el.classList.toggle('dark', shadow));
           if (eye.dark >= 2 && listening && listening.kind === 'SHADOW') listening.done(true);
         }, 120);
         const side = sensorEl.querySelector('.code-sense-side');
-        if (listening && listening.kind === 'SHADOW' && side) side.appendChild(video);
+        if (listening && listening.kind === 'SHADOW' && side && !side.querySelector('.code-light')) side.insertAdjacentHTML('beforeend', meterHtml);
       } catch (e) {
         hmm(tr('code.camNo'));
       }
     }
+    sensorEl.querySelectorAll('.code-light').forEach((el) => { if (!eye) el.remove(); });
     document.querySelectorAll('.code-cam').forEach((b) => {
       b.classList.toggle('on', Boolean(eye));
       b.setAttribute('aria-pressed', String(Boolean(eye)));
