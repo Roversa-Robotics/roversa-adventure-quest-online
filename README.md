@@ -47,7 +47,7 @@ Once installed (or after one visit), it also works offline.
   and Show a picture (20 pictures, some in pairs for animations, like a big and
   a small heart for a heartbeat). Level 3 adds Wait for clap and Wait for shadow
   (each with a time limit), Make a tune and Draw a picture, plus the map
-  settings. Level 4 adds When Roversa bumps and Yes or no. Tap a piece in the
+  settings. Level 4 adds When Roversa bumps, Yes or no and Stop (in the bump rule it ends the program instead of carrying on). Tap a piece in the
   program to set it up with sliders, pictures or bells (no keyboard); press and
   hold any piece to hear its name. Tapping the same piece again counts it up
   (Forward three times makes Forward 3). It runs on the screen only for now: pictures

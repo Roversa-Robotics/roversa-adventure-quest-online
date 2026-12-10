@@ -34,7 +34,7 @@
     1: ['F', 'B', 'L', 'R', 'BEEP'],
     2: ['LOOP', 'END', 'WAIT', 'SOUND', 'LOOK'],
     3: ['CLAP', 'SHADOW', 'MUSIC', 'DRAW'],
-    4: ['BUMP', 'IF'],
+    4: ['BUMP', 'IF', 'STOP'],
   };
   // Beep is one of the sounds once Play a sound comes in (Level 2).
   const piecesFor = (lv) => [].concat(...LEVELS.filter((n) => n <= lv).map((n) => LEVEL_PIECES[n]))
@@ -44,7 +44,7 @@
   // Pieces that count up when tapped again.
   const COUNT_UP = ['F', 'B', 'L', 'R', 'BEEP', 'SOUND', 'WAIT'];
   // Pieces that can go in the bump rule: one simple action each.
-  const SIMPLE = ['F', 'B', 'L', 'R', 'BEEP', 'SOUND', 'LOOK', 'DRAW', 'MUSIC', 'WAIT'];
+  const SIMPLE = ['F', 'B', 'L', 'R', 'BEEP', 'SOUND', 'LOOK', 'DRAW', 'MUSIC', 'WAIT', 'STOP'];
 
   const TEAL = ['#1f9d8a', '#0b5449'];
   const PINK = ['#e0457b', '#8a1f45'];
@@ -55,6 +55,7 @@
     LOOK: SKY, DRAW: SKY,
     LOOP: GRAY, END: GRAY,
     WAIT: TEAL, CLAP: TEAL, SHADOW: TEAL, BUMP: TEAL, IF: TEAL,
+    STOP: ['#d43a32', '#7e1d18'],
   });
 
   // Each piece's setting that shows as a number in its dot, and its slider:
@@ -137,6 +138,8 @@
   const wave = (x, h) => '<path d="M' + x + ',' + (24 - h) + ' Q' + (x + h * 0.6) + ',24 ' + x + ',' + (24 + h) + '" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>';
   const grid = (p) => p.map((r, y) => [...r].map((c, x) => '<rect x="' + (31 + x * 6) + '" y="' + (8 + y * 6) + '" width="4.8" height="4.8" rx="1"' + (c === '#' ? '' : ' opacity="0.3"') + '/>').join('')).join('');
   const ICONS = {
+    // A stop sign: an octagon with a bar, like the robot's red Stop button.
+    STOP: '<polygon points="37,5 53,5 64,16 64,32 53,43 37,43 26,32 26,16"/><rect x="33" y="21" width="24" height="6" rx="1.5" fill="#d43a32" stroke="none"/>',
     BEEP: spk + wave(50, 6),
     SOUND: spk + wave(50, 6) + wave(56, 11),
     MUSIC: '<ellipse cx="35" cy="37" rx="6" ry="4.6"/><ellipse cx="55" cy="33" rx="6" ry="4.6"/><rect x="39" y="11" width="3.4" height="26"/><rect x="59" y="7" width="3.4" height="26"/><polygon points="39,11 62.4,6 62.4,12 39,17"/>',
@@ -1031,7 +1034,7 @@
       slider(body, d, fits, refresh, tr('code.howMany'));
     } else if (t === 'IF') {
       // Which sensor, how long to listen, then one piece for "yes" and one for "no".
-      const opts = ['F', 'B', 'L', 'R', 'SOUND', 'LOOK'];
+      const opts = ['F', 'B', 'L', 'R', 'SOUND', 'LOOK', 'STOP'];
       const pickRow = (k) => '<div class="code-if-pick" data-side="' + k + '"><em>' + tr('code.' + k) + '</em>' +
         opts.map((t2) => '<button class="code-opt small" type="button" data-t="' + t2 + '" aria-label="' + tr('code.p.' + t2) + '">' + pieceSvg(newPiece(t2), true) + '</button>').join('') +
         '<button class="code-opt small none" type="button" data-t="" aria-label="' + tr('code.nothing') + '"></button></div>';
@@ -1459,6 +1462,9 @@
         }
         return;
       case 'BEEP': await playSound(SOUNDS.beep, p.n); return;
+      // Stop ends the whole program here, like pressing Stop on the robot:
+      // in the bump rule it means "after a bump, stop" instead of carrying on.
+      case 'STOP': run.stop = true; run.finished = true; return;
       case 'SOUND': await playSound(SOUNDS[p.snd] || SOUNDS.party, p.n); return;
       // A tune plays without changing the lights.
       case 'MUSIC':
@@ -1528,10 +1534,10 @@
         }
         await sleep(250);
       }
-      if (!run.stop) markDone(it.i, 'main');
+      if (!run.stop || run.finished) markDone(it.i, 'main');
       await sleep(PAUSE_MS);
     }
-    const stopped = run.stop;
+    const stopped = run.stop && !run.finished;
     const resetAfter = run.resetAfter;
     mark(null);
     stopListening();
