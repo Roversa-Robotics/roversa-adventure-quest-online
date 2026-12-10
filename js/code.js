@@ -1,0 +1,1647 @@
+// Roversa Code: a mode for programming with counts, loops, waits, sounds,
+// pictures, tunes and sensors, in four levels (issues #138 and #142).
+// This is a web-only prototype: Roversa drives on the screen, sounds play
+// through the device's speaker, pictures show on an on-screen copy of the
+// robot's 5x5 lights, and on-screen buttons stand in for the clap and shadow
+// sensors (the microphone can listen for claps too). The map grows as Roversa
+// drives past its edges, unless it has walls; Roversa bumps into walls and
+// obstacles.
+(function () {
+  'use strict';
+
+  const SP = globalThis.RoversaSprites;
+  const AUDIO = globalThis.RoversaAudio;
+  const I18N = globalThis.RoversaI18n;
+  const G = globalThis.RoversaGame;
+  const E = globalThis.RoversaEngine;
+  const tr = I18N.tr;
+  const $ = (sel) => document.querySelector(sel);
+  const screen = $('#screen-code');
+  if (!screen || !G) return;
+
+  // ---------- Limits (the same as on the robot) ----------
+  const MAX_MOVES = 100; // moves in one run
+  const MAX_PIECES = 64; // puzzle pieces in a program (the robot's 64 slots)
+  const ALMOST = 10; // "Almost full" shows with this many moves left
+  const MOVE_MS = 380;
+  const TURN_MS = 300;
+  const PAUSE_MS = 160;
+
+  // ---------- The puzzle pieces ----------
+
+  const LEVELS = [1, 2, 3, 4];
+  const LEVEL_PIECES = {
+    1: ['F', 'B', 'L', 'R', 'BEEP'],
+    2: ['LOOP', 'END', 'WAIT', 'SOUND', 'LOOK'],
+    3: ['CLAP', 'SHADOW', 'MUSIC', 'DRAW'],
+    4: ['BUMP', 'IF', 'STOP'],
+  };
+  // Beep is one of the sounds once Play a sound comes in (Level 2).
+  const piecesFor = (lv) => [].concat(...LEVELS.filter((n) => n <= lv).map((n) => LEVEL_PIECES[n]))
+    .filter((t) => !(t === 'BEEP' && lv >= 2));
+  const levelOf = (t) => Number(Object.keys(LEVEL_PIECES).find((n) => LEVEL_PIECES[n].includes(t)));
+  const MOVES = ['F', 'B', 'L', 'R'];
+  // Pieces that count up when tapped again.
+  const COUNT_UP = ['F', 'B', 'L', 'R', 'BEEP', 'SOUND', 'WAIT'];
+  // Pieces that can go in the bump rule: one simple action each.
+  const SIMPLE = ['F', 'B', 'L', 'R', 'BEEP', 'SOUND', 'LOOK', 'DRAW', 'MUSIC', 'WAIT', 'STOP'];
+
+  const TEAL = ['#1f9d8a', '#0b5449'];
+  const PINK = ['#e0457b', '#8a1f45'];
+  const SKY = ['#2c9be0', '#145a87'];
+  const GRAY = ['#a19f9f', '#575555'];
+  const COLORS = Object.assign({}, G.PIECE_COLORS, {
+    BEEP: PINK, SOUND: PINK, MUSIC: PINK,
+    LOOK: SKY, DRAW: SKY,
+    LOOP: GRAY, END: GRAY,
+    WAIT: TEAL, CLAP: TEAL, SHADOW: TEAL, BUMP: TEAL, IF: TEAL,
+    STOP: ['#d43a32', '#7e1d18'],
+  });
+
+  // Each piece's setting that shows as a number in its dot, and its slider:
+  // the values it can take and the one it starts with.
+  const NINE = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const SETTINGS = {
+    F: { key: 'n', values: NINE, start: 1 },
+    B: { key: 'n', values: NINE, start: 1 },
+    L: { key: 'n', values: NINE, start: 1 },
+    R: { key: 'n', values: NINE, start: 1 },
+    BEEP: { key: 'n', values: NINE, start: 1 },
+    SOUND: { key: 'n', values: NINE, start: 1 },
+    LOOP: { key: 'n', values: [2, 3, 4, 5, 6, 7, 8, 9], start: 2 },
+    WAIT: { key: 'n', values: NINE, start: 1 },
+    // Sensors give up after this many seconds (at most 30, as on the robot).
+    CLAP: { key: 'limit', values: [5, 10, 15, 20, 25, 30], start: 30 },
+    SHADOW: { key: 'limit', values: [5, 10, 15, 20, 25, 30], start: 30 },
+    // A yes/no choice listens this many seconds.
+    IF: { key: 'limit', values: [2, 3, 4, 5, 6, 7, 8, 9], start: 4 },
+  };
+
+  // The robot's 5x5 pictures. '#' is a light that is on. Some come in pairs
+  // that make an animation in a loop, like the two hearts for a heartbeat.
+  const PICTURES = {
+    blank: ['.....', '.....', '.....', '.....', '.....'],
+    heart: ['.#.#.', '#####', '#####', '.###.', '..#..'],
+    heartSmall: ['.....', '.#.#.', '.###.', '..#..', '.....'],
+    smile: ['.....', '.#.#.', '.....', '#...#', '.###.'],
+    wink: ['.....', '##.#.', '.....', '#...#', '.###.'],
+    wow: ['.#.#.', '.....', '.###.', '#...#', '.###.'],
+    star: ['..#..', '.###.', '#####', '.###.', '.#.#.'],
+    sparkle: ['.....', '..#..', '.###.', '..#..', '.....'],
+    up: ['..#..', '.###.', '#.#.#', '..#..', '..#..'],
+    right: ['..#..', '...#.', '#####', '...#.', '..#..'],
+    down: ['..#..', '..#..', '#.#.#', '.###.', '..#..'],
+    left: ['..#..', '.#...', '#####', '.#...', '..#..'],
+    checkA: ['#.#.#', '.#.#.', '#.#.#', '.#.#.', '#.#.#'],
+    checkB: ['.#.#.', '#.#.#', '.#.#.', '#.#.#', '.#.#.'],
+    walkA: ['..#..', '.###.', '..#..', '.#.#.', '#...#'],
+    walkB: ['..#..', '.###.', '..#..', '..#..', '.##..'],
+    duck: ['.##..', '###..', '.####', '.###.', '.....'],
+    flower: ['.#.#.', '#####', '.###.', '..#..', '.##..'],
+    house: ['..#..', '.###.', '#####', '.#.#.', '.###.'],
+    ghost: ['.###.', '#.#.#', '#####', '#####', '#.#.#'],
+    note: ['..##.', '..#.#', '..#..', '###..', '###..'],
+  };
+  const PICTURE_IDS = Object.keys(PICTURES);
+  const BLANK = ['.....', '.....', '.....', '.....', '.....'];
+  // Sensor animations, three frames each, as on the robot (issue #138).
+  const SUN = ['#.#.#', '.###.', '#####', '.###.', '#.#.#'];
+  const FRAMES = {
+    CLAP: [Array(5).fill('#...#'), Array(5).fill('.#.#.'), Array(5).fill('..#..')],
+    SHADOW: [SUN, SUN.map((row, y) => [...row].map((c, x) => (x + y <= 2 ? '.' : c)).join('')), ['.....', '.....', '.....', '.....', '....#']],
+    BUMP: [['....#', '....#', '##..#', '##..#', '....#'], ['....#', '....#', '.##.#', '.##.#', '....#'], ['....#', '....#', '..###', '..###', '....#']],
+  };
+
+  // Sounds: the micro:bit V2's built-in sounds (giggle, happy, hello,
+  // mysterious, sad, slide, soaring, spring, twinkle, yawn) plus a beep, so
+  // what plays here can play on the robot too. These are close copies made
+  // from tones; emoji stand in for 8-bit icons for now.
+  const NOTE = [523, 587, 659, 698, 784, 880, 988, 1047]; // C D E F G A B C
+  const SOUNDS = {
+    beep: { icon: '\u{1F514}', notes: [[880, 0.3]], type: 'square', vol: 0.09 },
+    giggle: { icon: '\u{1F606}', notes: [[1100, 0.05], [1450, 0.05], [1150, 0.05], [1500, 0.05], [1200, 0.05], [1600, 0.08]], type: 'square', vol: 0.06 },
+    happy: { icon: '\u{1F60A}', notes: [[523, 0.08], [659, 0.08], [784, 0.08], [1047, 0.18]], type: 'triangle', vol: 0.16 },
+    hello: { icon: '\u{1F44B}', notes: [[500, 0.03], [567, 0.03], [633, 0.03], [700, 0.03], [0, 0.04], [600, 0.035], [680, 0.035], [760, 0.035], [840, 0.035], [920, 0.035], [1000, 0.035]], type: 'triangle', vol: 0.16 },
+    mysterious: { icon: '\u{1F52E}', notes: [[330, 0.22], [311, 0.22], [370, 0.22], [294, 0.4]], type: 'triangle', vol: 0.16 },
+    sad: { icon: '\u{1F622}', notes: [[700, 0.08], [650, 0.08], [600, 0.08], [550, 0.08], [500, 0.08], [450, 0.08], [400, 0.08], [350, 0.08]], type: 'triangle', vol: 0.16 },
+    slide: { icon: '\u{1F3A2}', notes: [[1300, 0.035], [1209, 0.035], [1118, 0.035], [1027, 0.035], [936, 0.035], [845, 0.035], [755, 0.035], [664, 0.035], [573, 0.035], [482, 0.035], [391, 0.035], [300, 0.035]], type: 'square', vol: 0.05 },
+    soaring: { icon: '\u{1F680}', notes: [[300, 0.045], [387, 0.045], [473, 0.045], [560, 0.045], [647, 0.045], [733, 0.045], [820, 0.045], [907, 0.045], [993, 0.045], [1080, 0.045], [1167, 0.045], [1253, 0.045], [1340, 0.045], [1427, 0.045], [1513, 0.045], [1600, 0.045]], type: 'sine', vol: 0.2 },
+    spring: { icon: '\u{1F998}', notes: [[300, 0.025], [450, 0.025], [600, 0.025], [750, 0.025], [900, 0.025], [900, 0.025], [750, 0.025], [600, 0.025], [450, 0.025], [300, 0.025], [300, 0.025], [433, 0.025], [567, 0.025], [700, 0.025], [700, 0.025], [567, 0.025], [433, 0.025], [300, 0.025]], type: 'square', vol: 0.05 },
+    twinkle: { icon: '\u2728', notes: [[1568, 0.07], [2093, 0.07], [1760, 0.07], [2349, 0.07], [1976, 0.07], [2637, 0.12]], type: 'sine', vol: 0.14 },
+    yawn: { icon: '\u{1F971}', notes: [[500, 0.08], [533, 0.08], [567, 0.08], [600, 0.08], [600, 0.09], [550, 0.09], [500, 0.09], [450, 0.09], [400, 0.09], [350, 0.09], [300, 0.09], [250, 0.09]], type: 'sine', vol: 0.2 },
+  };
+  // Sounds of the first prototype, before they matched the micro:bit.
+  const OLD_SOUNDS = { party: 'happy', siren: 'soaring', dog: 'giggle', sleep: 'yawn', curious: 'mysterious' };
+  const SOUND_IDS = Object.keys(SOUNDS);
+  const BELLS = ['#e8473f', '#f28b2c', '#f5c92e', '#5dbb4a', '#2fb4c6', '#466fc4', '#8e5ac8', '#e0457b'];
+  const HMM = [[262, 0.16], [330, 0.28]]; // the curious "hmm" for bugs
+
+  function playNotes(notes, type, vol) {
+    AUDIO.play(notes, type || 'square', vol || 0.08);
+    return notes.reduce((t, n) => t + n[1], 0) * 1000;
+  }
+  const sfx = AUDIO.sfx;
+
+  // Pictures on the pieces.
+  const spk = '<polygon points="29,18 35,18 44,9 44,39 35,30 29,30"/>';
+  const wave = (x, h) => '<path d="M' + x + ',' + (24 - h) + ' Q' + (x + h * 0.6) + ',24 ' + x + ',' + (24 + h) + '" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>';
+  const grid = (p) => p.map((r, y) => [...r].map((c, x) => '<rect x="' + (31 + x * 6) + '" y="' + (8 + y * 6) + '" width="4.8" height="4.8" rx="1"' + (c === '#' ? '' : ' opacity="0.3"') + '/>').join('')).join('');
+  const ICONS = {
+    // A stop sign: an octagon with a bar, like the robot's red Stop button.
+    STOP: '<polygon points="37,5 53,5 64,16 64,32 53,43 37,43 26,32 26,16"/><rect x="33" y="21" width="24" height="6" rx="1.5" fill="#d43a32" stroke="none"/>',
+    BEEP: spk + wave(50, 6),
+    SOUND: spk + wave(50, 6) + wave(56, 11),
+    MUSIC: '<ellipse cx="35" cy="37" rx="6" ry="4.6"/><ellipse cx="55" cy="33" rx="6" ry="4.6"/><rect x="39" y="11" width="3.4" height="26"/><rect x="59" y="7" width="3.4" height="26"/><polygon points="39,11 62.4,6 62.4,12 39,17"/>',
+    LOOP: '<path d="M55.4,18 A12,12 0 1 1 45,12" fill="none" stroke="currentColor" stroke-width="7"/><polygon points="55,12 43,3 43,21"/>',
+    END: '<path d="M57,8 V27 H40" fill="none" stroke="currentColor" stroke-width="7"/><polygon points="26,27 40,15 40,39"/>',
+    WAIT: '<circle cx="45" cy="23" r="14" fill="none" stroke="currentColor" stroke-width="4.5"/><path d="M45,23 V14 M45,23 H52" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
+    IF: '<path d="M45,46 V27 L33,13 M45,27 L57,13" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="round"/><polygon points="27,7 38,9 31,18"/><polygon points="63,7 52,9 59,18"/>',
+    CLAP: '<path d="M44.2,3 C41,3 39.5,6 39,10 L37.5,22 C35.5,24.5 33.5,28 32.5,32 L30.5,40.5 L44.2,40.5 Z"/><path d="M45.8,3 C49,3 50.5,6 51,10 L52.5,22 C54.5,24.5 56.5,28 57.5,32 L59.5,40.5 L45.8,40.5 Z"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="31" y1="9" x2="26" y2="6"/><line x1="30" y1="17" x2="25" y2="17"/><line x1="59" y1="9" x2="64" y2="6"/><line x1="60" y1="17" x2="65" y2="17"/></g>',
+    SHADOW: '<defs><clipPath id="HALFID"><polygon points="70,0 70,50 20,50"/></clipPath></defs><g clip-path="url(#HALFID)"><g stroke="currentColor" stroke-width="3.6" stroke-linecap="round"><line x1="57.0" y1="22.0" x2="63.0" y2="22.0"/><line x1="53.5" y1="30.5" x2="57.7" y2="34.7"/><line x1="45.0" y1="34.0" x2="45.0" y2="40.0"/><line x1="36.5" y1="30.5" x2="32.3" y2="34.7"/><line x1="33.0" y1="22.0" x2="27.0" y2="22.0"/><line x1="36.5" y1="13.5" x2="32.3" y2="9.3"/><line x1="45.0" y1="10.0" x2="45.0" y2="4.0"/><line x1="53.5" y1="13.5" x2="57.7" y2="9.3"/></g><circle cx="45" cy="22" r="8.5"/></g><line x1="64" y1="3" x2="26" y2="41" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>',
+    BUMP: '<rect x="28" y="15" width="18" height="18" rx="2.5"/><rect x="50" y="5" width="5" height="38" rx="2"/><g stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><line x1="44" y1="11" x2="40" y2="4"/><line x1="44" y1="37" x2="40" y2="44"/><line x1="36" y1="10" x2="33" y2="6"/><line x1="36" y1="38" x2="33" y2="42"/></g>',
+  };
+
+  let uid = 0;
+  // A puzzle piece picture. p is a piece, like { t: 'F', n: 3 }. In the tray
+  // (tray: true) moves and sounds show no number.
+  function pieceSvg(p, tray) {
+    const t = p.t;
+    const id = 'cp' + (++uid);
+    const [color, dark] = COLORS[t];
+    let icon;
+    if (t === 'LOOK') icon = grid(PICTURES[p.pic] || PICTURES.heart);
+    else if (t === 'DRAW') icon = grid(p.draw || BLANK);
+    else icon = ICONS[t] || G.iconMarkup(t, id);
+    icon = icon.split('HALFID').join(id + 'h');
+    // A number in the dot under the picture, like a count written on a paper piece.
+    const set = SETTINGS[t];
+    let num = set ? p[set.key] : null;
+    if (num != null && tray && (MOVES.includes(t) || t === 'BEEP' || t === 'SOUND')) num = null;
+    if (num != null) icon = icon.replace(G.DOT, '');
+    let badge = '';
+    if (num != null) {
+      // Counts sit in a circle, times (seconds) in a square.
+      const timer = set.key === 'limit' || t === 'WAIT';
+      const wide = num > 9 ? 2.4 : 0;
+      badge = (timer
+        ? '<rect x="' + (36.6 - wide) + '" y="44.9" width="' + (16.8 + 2 * wide) + '" height="16.8" rx="2.5" fill="' + G.ICON_COLOR + '" stroke="' + dark + '" stroke-width="1.6"/>'
+        : '<circle cx="45" cy="53.3" r="8.6" fill="' + G.ICON_COLOR + '" stroke="' + dark + '" stroke-width="1.6"/>') +
+        '<text x="45" y="' + (num > 9 ? 57.4 : 58) + '" text-anchor="middle" font-family="Open Sans, sans-serif" font-weight="800" font-size="' + (num > 9 ? 10.5 : 13.5) + '" fill="' + dark + '" stroke="none">' + num + '</text>';
+    }
+    // A yes/no choice shows the sensor it listens to, small, in the corner.
+    let corner = '';
+    if (t === 'IF') {
+      corner = '<g fill="' + G.ICON_COLOR + '" stroke="' + dark + '" stroke-width="3" paint-order="stroke" transform="translate(52,34) scale(0.36)">' +
+        ICONS[p.sensor === 'SHADOW' ? 'SHADOW' : 'CLAP'].split('HALFID').join(id + 'c') + '</g>';
+    }
+    if (t === 'SOUND') {
+      corner = '<text x="63" y="60" font-size="14" text-anchor="middle">' + (SOUNDS[p.snd] || SOUNDS.happy).icon + '</text>';
+    }
+    return '<svg viewBox="0 0 77 64" aria-hidden="true">' +
+      '<path d="' + G.PIECE_SHAPE + '" fill="' + color + '" stroke="' + dark + '" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path d="M20,3.5 H70" stroke="rgba(255,255,255,0.35)" stroke-width="2.5" stroke-linecap="round"/>' +
+      '<g style="color:rgba(0,0,0,0.3)" fill="currentColor" transform="translate(-5,2)">' + icon.replace(/id="[^"]*"/g, '') + '</g>' +
+      '<g style="color:' + G.ICON_COLOR + '" fill="currentColor" stroke="' + dark + '" stroke-width="1.4" paint-order="stroke" transform="translate(-5,0)">' + icon + badge + '</g>' +
+      corner + '</svg>';
+  }
+
+  // A fresh piece with its settings.
+  function newPiece(t) {
+    const p = { t };
+    if (SETTINGS[t]) p[SETTINGS[t].key] = SETTINGS[t].start;
+    if (t === 'SOUND') p.snd = 'happy';
+    if (t === 'LOOK') p.pic = 'heart';
+    if (t === 'DRAW') p.draw = BLANK.slice();
+    if (t === 'MUSIC') p.notes = [0, 2, 4, 7];
+    if (t === 'IF') { p.sensor = 'CLAP'; p.yes = { t: 'F', n: 1 }; p.no = { t: 'SOUND', snd: 'beep', n: 1 }; }
+    return p;
+  }
+
+  // Spoken name, like "Forward, 3 times".
+  function pieceName(p) {
+    const name = tr('code.p.' + p.t);
+    if (MOVES.includes(p.t) || p.t === 'LOOP' || p.t === 'BEEP') return p.n > 1 || p.t === 'LOOP' ? tr('code.times', { name, n: p.n }) : name;
+    if (p.t === 'WAIT') return tr('code.secs', { name, n: p.n });
+    if (p.t === 'SOUND') return (p.n > 1 ? tr('code.times', { name, n: p.n }) : name) + ': ' + tr('code.snd.' + p.snd);
+    if (p.t === 'LOOK') return name + ': ' + tr('code.pic.' + p.pic);
+    if (p.t === 'CLAP' || p.t === 'SHADOW') return name + ', ' + tr('code.upTo', { n: p.limit || 30 });
+    if (p.t === 'IF') return tr('code.ifSays', { sensor: tr('code.p.' + p.sensor), yes: p.yes ? pieceName(p.yes) : tr('code.nothing'), no: p.no ? pieceName(p.no) : tr('code.nothing') });
+    return name;
+  }
+
+  // ---------- Saved state ----------
+  // What is saved carries a version number, so a later version of the game
+  // can upgrade older saves (and, one day, saved and shared programs).
+
+  const KEY = 'roversa-code';
+  const VERSION = 2;
+  const MAP_SIZES = { small: [5, 5], medium: [7, 5], large: [9, 7], xl: [11, 9], xxl: [13, 11], huge: [15, 13] };
+  const newMap = () => ({ size: 'medium', walls: false, ground: 'grass', obstacles: {} });
+  const state = {
+    v: VERSION,
+    level: 1,
+    view: true,
+    programs: { 1: [], 2: [], 3: [], 4: [] },
+    bump: null, // Level 4: the "When Roversa bumps" rule, a list of pieces, or null
+    map: newMap(),
+    brush: 'rock', // the obstacle a tap on the map puts down (one of the ground's)
+  };
+  // Upgrades a save from an older version of Roversa Code.
+  function upgrade(saved) {
+    if (!saved || typeof saved !== 'object') return null;
+    if (!saved.v) {
+      // Version 1 (PR #141): three levels and a list of rocks.
+      const map = newMap();
+      (saved.blocks || []).forEach((k) => { map.obstacles[k] = 'rock'; });
+      saved = Object.assign({}, saved, { v: 2, map });
+      delete saved.blocks;
+      saved.programs = Object.assign({ 4: [] }, saved.programs);
+    }
+    return saved.v === VERSION ? saved : null;
+  }
+  try {
+    const saved = upgrade(JSON.parse(localStorage.getItem(KEY) || 'null'));
+    if (saved) Object.assign(state, saved);
+  } catch (e) { /* storage blocked or unreadable */ }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage blocked */ }
+  }
+  const prog = () => state.programs[state.level];
+  let target = 'main'; // the row new pieces go into: 'main' or 'bump'
+  const rowList = (row) => (row === 'bump' ? state.bump : prog());
+  const bumpOn = () => state.level >= 4 && Boolean(state.bump);
+
+  // ---------- Program checks ----------
+
+  // The loop that starts with the Loop at i: end is its Loop end (or -1 when
+  // it has none) and stop is where its pieces stop (the end of the program,
+  // or the next Loop, when there is no Loop end).
+  function loopEnd(list, i) {
+    for (let j = i + 1; j < list.length; j++) {
+      if (list[j].t === 'END') return { end: j, stop: j };
+      if (list[j].t === 'LOOP') return { end: -1, stop: j };
+    }
+    return { end: -1, stop: list.length };
+  }
+  // Is position i inside a loop (after a Loop and before its Loop end)?
+  function insideLoop(list, i) {
+    for (let j = i - 1; j >= 0; j--) {
+      if (list[j].t === 'END') return false;
+      if (list[j].t === 'LOOP') return true;
+    }
+    return false;
+  }
+  function movesOf(p) {
+    if (!p) return 0;
+    if (MOVES.includes(p.t)) return p.n || 1;
+    if (p.t === 'IF') return Math.max(movesOf(p.yes), movesOf(p.no));
+    return 0;
+  }
+  // The most moves a program can make (a yes/no choice counts its longer side).
+  function moveTotal(list) {
+    let total = 0;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (p.t === 'LOOP') {
+        const { end, stop } = loopEnd(list, i);
+        let body = 0;
+        for (let j = i + 1; j < stop; j++) body += movesOf(list[j]);
+        total += body * p.n;
+        i = end >= 0 ? end : stop - 1;
+      } else total += movesOf(p);
+    }
+    return total;
+  }
+
+  // ---------- The map ----------
+  // The Build anything look: a grid, the start pad, and the route Roversa
+  // drove as a dashed line with a dot where each piece ended. Without walls
+  // the map grows as Roversa drives past its edges: the view zooms out to
+  // keep the whole route in sight. With walls, Roversa bumps into the edges.
+
+  // Grounds and obstacles come from the game's own maps: the Build anything
+  // grass and the three Adventures worlds, each with its own obstacles.
+  const GROUNDS = {
+    grass: { line: 'rgba(0, 0, 0, 0.16)', route: 'rgba(255, 255, 255, 0.85)', obstacles: ['rock', 'tree', 'water'] },
+    pond: { line: 'rgba(40, 110, 100, 0.22)', route: 'rgba(30, 80, 90, 0.75)', obstacles: ['lily', 'cattails'] },
+    island: { line: 'rgba(40, 60, 40, 0.2)', route: 'rgba(43, 36, 28, 0.75)', obstacles: ['mountain', 'pine', 'ocean'] },
+    sea: { line: 'rgba(255, 255, 255, 0.2)', route: 'rgba(255, 255, 255, 0.85)', obstacles: ['coral', 'seastar', 'reef'] },
+  };
+  const GROUND_IDS = Object.keys(GROUNDS);
+  // Each obstacle is a square of its world's map: the world and its map letter.
+  const OBSTACLES = {
+    rock: ['grass', 'R'], tree: ['grass', 'T'], water: ['grass', 'W'],
+    lily: ['pond', 'L'], cattails: ['pond', 'V'],
+    mountain: ['island', 'M'], pine: ['island', 'P'], ocean: ['island', 'O'],
+    coral: ['sea', '%'], seastar: ['sea', '*'], reef: ['sea', '#'],
+  };
+  const groundOf = () => GROUNDS[state.map.ground] || GROUNDS.grass;
+  const brushFor = () => (groundOf().obstacles.includes(state.brush) ? state.brush : groundOf().obstacles[0]);
+  // Older saves had other grounds and obstacles.
+  function tidyMap() {
+    if (!GROUNDS[state.map.ground]) state.map.ground = 'grass';
+    Object.keys(state.map.obstacles).forEach((k) => { if (!OBSTACLES[state.map.obstacles[k]]) state.map.obstacles[k] = 'rock'; });
+    // ...and sounds that the micro:bit doesn't have.
+    const fix = (p) => {
+      if (!p) return;
+      if (p.t === 'SOUND' && !SOUNDS[p.snd]) p.snd = OLD_SOUNDS[p.snd] || 'happy';
+      if (p.t === 'IF') { fix(p.yes); fix(p.no); }
+    };
+    Object.values(state.programs).forEach((list) => (list || []).forEach(fix));
+    (state.bump || []).forEach(fix);
+  }
+  tidyMap();
+
+  // Tiles are drawn once and kept: a few patterns per ground, picked by square.
+  const tiles = new Map();
+  const seedAt = (x, y) => (((x * 73856093) ^ (y * 19349663)) >>> 0) % 12;
+  function tileFor(world, ch, x, y, near) {
+    const seed = seedAt(x, y) + 1;
+    // Ocean and reef join up with their neighbours, so their key has the sides.
+    const sides = ch === 'O' || ch === '#' ? [near(0, -1), near(1, 0), near(0, 1), near(-1, 0)].join('') : '';
+    const key = world + ch + seed + sides;
+    let c = tiles.get(key);
+    if (!c) {
+      if (world === 'grass') {
+        c = ch === 'S' ? SP.startPad(seed) : ch === 'R' ? SP.rock(seed) : ch === 'T' ? SP.tree(seed) : ch === 'W' ? SP.water(seed, 0) : SP.grass(seed);
+      } else c = SP.worldTile(world, ch, seed, near);
+      tiles.set(key, c);
+    }
+    return c;
+  }
+  // A picture of one obstacle on its own, for the map pop-up.
+  const obstacleTile = (id) => tileFor(OBSTACLES[id][0], OBSTACLES[id][1], 3, 5, () => '.');
+  const groundTile = (id) => tileFor(id, '.', 2, 3, () => '.');
+
+  const T = SP.SIZE;
+  const SCALE = 4;
+  const S = T * SCALE;
+  const board = $('#code-board');
+  const bctx = board.getContext('2d');
+  const mapSize = () => MAP_SIZES[state.map.size] || MAP_SIZES.medium;
+  const startOf = () => { const [w, h] = mapSize(); return { x: Math.floor((w - 1) / 2), y: Math.floor((h - 1) / 2) }; };
+  let START = startOf();
+  const robot = { x: START.x, y: START.y, dir: 0, rx: START.x, ry: START.y, ang: 0, bump: 0, sprite: null };
+  let route = [{ x: START.x, y: START.y }];
+  let dots = [];
+  let bubble = null; // '?' over Roversa after a bug
+  let cam = null;
+  let view = null; // the board's transform, for taps
+  const obstacleAt = (x, y) => state.map.obstacles[x + ',' + y];
+  const inMap = (x, y) => { const [w, h] = mapSize(); return x >= 0 && y >= 0 && x < w && y < h; };
+
+  function sizeBoard() {
+    const [w, h] = mapSize();
+    board.width = w * S;
+    board.height = h * S;
+    START = startOf();
+    cam = null;
+  }
+  sizeBoard();
+
+  SP.ready.then(() => { robot.sprite = SP.robot(); });
+
+  // The part of the floor to show: the map, plus the route when it goes past
+  // the map's edges.
+  function camTarget() {
+    const [w, h] = mapSize();
+    let x0 = 0, y0 = 0, x1 = w, y1 = h;
+    if (!state.map.walls) {
+      route.concat([{ x: robot.rx, y: robot.ry }]).forEach((p) => {
+        x0 = Math.min(x0, p.x - 0.5);
+        y0 = Math.min(y0, p.y - 0.5);
+        x1 = Math.max(x1, p.x + 1.5);
+        y1 = Math.max(y1, p.y + 1.5);
+      });
+    }
+    const span = Math.max(x1 - x0, ((y1 - y0) * board.width) / board.height);
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, span };
+  }
+
+  function drawBoard(now) {
+    requestAnimationFrame(drawBoard);
+    if (!screen.classList.contains('active') || !robot.sprite) return;
+    const g = bctx;
+    const W = board.width, H = board.height;
+    const ground = groundOf();
+    const world = state.map.ground in GROUNDS ? state.map.ground : 'grass';
+    const to = camTarget();
+    if (!cam) cam = Object.assign({}, to);
+    cam.x += (to.x - cam.x) * 0.08;
+    cam.y += (to.y - cam.y) * 0.08;
+    cam.span += (to.span - cam.span) * 0.08;
+    const k = W / cam.span / S;
+    const ox = W / 2 - cam.x * S * k, oy = H / 2 - cam.y * S * k;
+    view = { k, ox, oy };
+    g.imageSmoothingEnabled = false;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#0e1024';
+    g.fillRect(0, 0, W, H);
+    g.setTransform(k, 0, 0, k, ox, oy);
+    // The ground, square by square, over the part in view, then the start
+    // and the obstacles (each drawn as a square of its own world).
+    const left = Math.floor(-ox / k / S) - 1, right = Math.ceil((W - ox) / k / S) + 1;
+    const top = Math.floor(-oy / k / S) - 1, bottom = Math.ceil((H - oy) / k / S) + 1;
+    const obs = state.map.obstacles;
+    const near = (x, y, w) => (dx, dy) => {
+      const o = obs[(x + dx) + ',' + (y + dy)];
+      return o && OBSTACLES[o] && OBSTACLES[o][0] === w ? OBSTACLES[o][1] : '.';
+    };
+    for (let y = top; y <= bottom; y++) {
+      for (let x = left; x <= right; x++) {
+        const o = obs[x + ',' + y];
+        let t;
+        if (o && OBSTACLES[o]) t = tileFor(OBSTACLES[o][0], OBSTACLES[o][1], x, y, near(x, y, OBSTACLES[o][0]));
+        else if (x === START.x && y === START.y) t = tileFor(world, 'S', x, y, near(x, y, world));
+        else t = tileFor(world, '.', x, y, near(x, y, world));
+        g.drawImage(t, x * S, y * S, S, S);
+      }
+    }
+    // Grid lines, so squares are easy to count.
+    const line = Math.max(2, 1.5 / k);
+    g.fillStyle = ground.line;
+    for (let x = left; x <= right; x++) g.fillRect(x * S - line / 2, top * S, line, (bottom - top) * S);
+    for (let y = top; y <= bottom; y++) g.fillRect(left * S, y * S - line / 2, (right - left) * S, line);
+    // Walls: brick-red edges, with the outside dimmed.
+    if (state.map.walls) {
+      const [w, h] = mapSize();
+      g.fillStyle = 'rgba(14, 16, 36, 0.6)';
+      g.fillRect(left * S, top * S, (right - left + 1) * S, -top * S);
+      g.fillRect(left * S, h * S, (right - left + 1) * S, (bottom - h + 1) * S);
+      g.fillRect(left * S, 0, -left * S, h * S);
+      g.fillRect(w * S, 0, (right - w + 1) * S, h * S);
+      const t = S * 0.12;
+      g.fillStyle = '#a8432f';
+      g.fillRect(-t, -t, w * S + 2 * t, t); g.fillRect(-t, h * S, w * S + 2 * t, t);
+      g.fillRect(-t, 0, t, h * S); g.fillRect(w * S, 0, t, h * S);
+    }
+    const c = (v) => (v + 0.5) * S;
+    g.save();
+    g.strokeStyle = ground.route;
+    g.lineWidth = S * 0.08;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.setLineDash([S * 0.16, S * 0.14]);
+    g.beginPath();
+    route.forEach((p, i) => (i ? g.lineTo(c(p.x), c(p.y)) : g.moveTo(c(p.x), c(p.y))));
+    g.lineTo(c(robot.rx), c(robot.ry));
+    g.stroke();
+    g.restore();
+    dots.forEach((p, i) => {
+      const last = i === dots.length - 1;
+      g.fillStyle = last ? '#fbbd27' : ground.route;
+      g.beginPath();
+      g.arc(c(p.x), c(p.y), S * (last ? 0.12 : 0.09), 0, Math.PI * 2);
+      g.fill();
+    });
+    g.save();
+    g.translate(c(robot.rx) + robot.bump, c(robot.ry));
+    g.rotate(robot.ang);
+    g.drawImage(robot.sprite, -S / 2, -S / 2, S, S);
+    g.restore();
+    if (bubble) {
+      const bob = Math.sin(now / 250) * SCALE;
+      const bx = c(robot.rx) + S * 0.35, by = robot.ry * S - S * 0.15 + bob;
+      g.fillStyle = '#0e1024';
+      g.beginPath(); g.arc(bx, by, S * 0.3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fbbd27';
+      g.beginPath(); g.arc(bx, by, S * 0.25, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#0e1024';
+      g.font = 'bold ' + Math.round(S * 0.36) + 'px "Open Sans", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('?', bx, by + S * 0.02);
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  requestAnimationFrame(drawBoard);
+
+  // Tap a square to put an obstacle there, switch it, or take it away (not while running).
+  board.addEventListener('click', (e) => {
+    if (run || !view) return;
+    const r = board.getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * board.width, py = ((e.clientY - r.top) / r.height) * board.height;
+    const x = Math.floor((px - view.ox) / view.k / S), y = Math.floor((py - view.oy) / view.k / S);
+    if (state.map.walls && !inMap(x, y)) return;
+    if ((x === START.x && y === START.y) || (x === robot.x && y === robot.y)) return;
+    const key = x + ',' + y;
+    // An empty square gets the chosen obstacle. Tapping an obstacle switches
+    // it to the ground's next one, and after the last one the square is empty again.
+    // The order starts at the chosen obstacle: chosen, the others, empty.
+    const all = groundOf().obstacles;
+    const at = all.indexOf(brushFor());
+    const order = all.slice(at).concat(all.slice(0, at), [null]);
+    const now = state.map.obstacles[key];
+    const next = now ? order[order.indexOf(now) + 1] : order[0];
+    if (next === undefined) state.map.obstacles[key] = order[0]; // from another ground
+    else if (next) state.map.obstacles[key] = next;
+    else delete state.map.obstacles[key];
+    if (next) say(tr('code.ob.' + state.map.obstacles[key]));
+    save();
+    sfx.tap();
+  });
+
+  function tween(to, ms) {
+    const from = { rx: robot.rx, ry: robot.ry, ang: robot.ang };
+    return new Promise((res) => {
+      const t0 = performance.now();
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / ms);
+        const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        Object.keys(to).forEach((key) => { robot[key] = from[key] + (to[key] - from[key]) * e; });
+        if (k < 1 && !(run && run.stop)) requestAnimationFrame(step); else { Object.assign(robot, to); res(); }
+      };
+      requestAnimationFrame(step);
+    });
+  }
+  async function wiggle() {
+    for (const dx of [8, -8, 6, -6, 0]) { robot.bump = dx; await sleep(40); }
+  }
+
+  function resetRobot() {
+    Object.assign(robot, { x: START.x, y: START.y, dir: 0, rx: START.x, ry: START.y, ang: 0, bump: 0 });
+    route = [{ x: START.x, y: START.y }];
+    dots = [];
+    bubble = null;
+    showPicture(BLANK);
+  }
+
+  // ---------- The robot's 5x5 lights (red only, like the micro:bit) ----------
+
+  const ledsEl = $('#code-leds');
+  ledsEl.innerHTML = Array(25).fill('<i></i>').join('');
+  let ledAnim = null;
+  function paintLeds(rows) {
+    const cells = ledsEl.children;
+    rows.join('').split('').forEach((ch, i) => { cells[i].className = ch === '#' ? 'lit' : ''; });
+  }
+  // Only the screen pieces (Show a picture, Draw a picture) change what the
+  // display shows. A sensor prompt plays over it, then the display goes back.
+  let screenPic = BLANK;
+  function showLeds(rows) {
+    if (ledAnim) { clearInterval(ledAnim); ledAnim = null; }
+    paintLeds(rows);
+  }
+  function showPicture(rows) { screenPic = rows; showLeds(rows); }
+  const restoreLeds = () => showLeds(screenPic);
+  function animateLeds(frames) {
+    let k = 0;
+    showLeds(frames[0]);
+    ledAnim = setInterval(() => { k = (k + 1) % frames.length; paintLeds(frames[k]); }, 380);
+  }
+  showLeds(BLANK);
+
+  // ---------- Drawing the program ----------
+
+  const programEl = $('#code-program');
+  const bumpBox = $('#code-bump');
+  const bumpEl = $('#code-bump-row');
+  const poolEl = $('#code-pool');
+  const noteEl = $('#code-note');
+
+  function pieceEl(p, row, i) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'piece cpiece';
+    el.innerHTML = pieceSvg(p, !row);
+    el.setAttribute('aria-label', pieceName(p));
+    if (row) { el.dataset.row = row; el.dataset.i = i; }
+    return el;
+  }
+
+  function renderProgram() {
+    const list = prog();
+    programEl.innerHTML = '';
+    let band = null;
+    list.forEach((p, i) => {
+      if (p.t === 'LOOP' && !insideLoop(list, i)) {
+        band = document.createElement('span');
+        band.className = 'code-band';
+        band.dataset.at = i;
+        programEl.appendChild(band);
+      }
+      const el = pieceEl(p, 'main', i);
+      if (p.t === 'IF') {
+        const wrap = document.createElement('span');
+        wrap.className = 'code-if';
+        wrap.appendChild(el);
+        const sides = document.createElement('span');
+        sides.className = 'code-if-sides';
+        [['yes', p.yes], ['no', p.no]].forEach(([k, q]) => {
+          const s = document.createElement('span');
+          s.className = 'code-if-side ' + k;
+          s.innerHTML = '<em>' + tr('code.' + k) + '</em>' + (q ? '<span class="mini">' + pieceSvg(q) + '</span>' : '<span class="mini none"></span>');
+          sides.appendChild(s);
+        });
+        wrap.appendChild(sides);
+        (band || programEl).appendChild(wrap);
+      } else (band || programEl).appendChild(el);
+      if (p.t === 'END' && band) band = null;
+    });
+    // An empty row says where pieces go: a big dashed slot, no words at Level 1.
+    if (!list.length) {
+      const slot = document.createElement('span');
+      slot.className = 'code-slot';
+      programEl.appendChild(slot);
+    }
+    bumpBox.hidden = !bumpOn();
+    bumpEl.innerHTML = '';
+    if (bumpOn()) {
+      const head = pieceEl({ t: 'BUMP' }, 'bumphead', -1);
+      head.classList.add('bump-head');
+      bumpEl.appendChild(head);
+      state.bump.forEach((p, i) => bumpEl.appendChild(pieceEl(p, 'bump', i)));
+      if (!state.bump.length) {
+        const slot = document.createElement('span');
+        slot.className = 'code-slot small';
+        bumpEl.appendChild(slot);
+      }
+    }
+    programEl.classList.toggle('target', target === 'main' && bumpOn());
+    bumpEl.classList.toggle('target', target === 'bump');
+    // "Almost full" only near the limit; there is no move counter.
+    const left = MAX_MOVES - moveTotal(list);
+    noteEl.hidden = left > ALMOST;
+    noteEl.textContent = tr('code.almost', { n: Math.max(0, left) });
+  }
+
+  function renderPool() {
+    poolEl.innerHTML = '';
+    piecesFor(state.level).forEach((t) => {
+      const el = pieceEl(newPiece(t));
+      el.dataset.add = t;
+      el.classList.add('lv' + levelOf(t));
+      poolEl.appendChild(el);
+    });
+  }
+
+  const icon = {
+    camera: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A2 2 0 0 1 5 6.5h2.5L9 4.5h6l1.5 2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="currentColor"/><circle cx="12" cy="13" r="4" fill="none" stroke="#2f3566" stroke-width="2"/></svg>',
+    go: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>',
+    stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/></svg>',
+    step: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l11 7-11 7z" fill="currentColor"/><rect x="17" y="5" width="3.5" height="14" fill="currentColor"/></svg>',
+    reset: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12a6.5 6.5 0 1 0 2-4.7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><path d="M3.5 3.5v5.5h5.5z" fill="currentColor"/></svg>',
+    clear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+    eraser: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 3.5l6 6-9.5 9.5H6l-3-3z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M8.5 9.5l6 6" stroke="currentColor" stroke-width="2.4"/><path d="M11 20h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>',
+    eyeOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/><path d="M4 20L20 4" stroke="#ff3638" stroke-width="3" stroke-linecap="round"/></svg>',
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    undo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6L4 11l5 5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 11H14a5.5 5.5 0 0 1 0 11h-2" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>',
+    map: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2.5 6 2.5 6-2.5v14.5l-6 2.5-6-2.5-6 2.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 3.5v14.5M15 6v14.5" stroke="currentColor" stroke-width="2"/></svg>',
+  };
+
+  function renderButtons() {
+    const go = $('#code-go');
+    const busy = Boolean(run && !run.stepping);
+    go.innerHTML = busy ? icon.stop : icon.go;
+    go.classList.toggle('red', busy);
+    go.classList.toggle('green', !busy);
+    go.setAttribute('aria-label', tr(busy ? 'code.stop' : 'code.go'));
+    $('#code-step').innerHTML = icon.step;
+    $('#code-step').setAttribute('aria-label', tr('code.step'));
+    $('#code-reset').innerHTML = icon.reset;
+    $('#code-reset').setAttribute('aria-label', tr('code.reset'));
+    $('#code-clear').innerHTML = icon.clear;
+    $('#code-clear').setAttribute('aria-label', tr('code.clear'));
+    $('#code-reset').disabled = busy;
+    $('#code-clear').disabled = Boolean(run);
+    $('#code-map').innerHTML = icon.map;
+    $('#code-map').setAttribute('aria-label', tr('code.map'));
+    $('#code-map').setAttribute('title', tr('code.map'));
+    $('#code-map').disabled = Boolean(run);
+    const micTop = $('#code-mic');
+    micTop.hidden = state.level < 3 || !mediaSupported();
+    micTop.innerHTML = icon.mic;
+    micTop.setAttribute('aria-label', tr('code.mic'));
+    micTop.setAttribute('title', tr('code.mic'));
+    const camTop = $('#code-cam');
+    camTop.hidden = state.level < 3 || !mediaSupported();
+    camTop.innerHTML = icon.camera;
+    camTop.setAttribute('aria-label', tr('code.cam'));
+    camTop.setAttribute('title', tr('code.cam'));
+    $('#code-eye').innerHTML = state.view ? icon.eye : icon.eyeOff;
+    $('#code-eye').setAttribute('aria-pressed', String(state.view));
+    document.querySelectorAll('[data-code-level]').forEach((b) => {
+      const on = Number(b.dataset.codeLevel) === state.level;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', tr('code.level', { n: b.dataset.codeLevel }));
+    });
+    board.setAttribute('aria-label', tr('code.board'));
+    ledsEl.setAttribute('aria-label', tr('code.leds'));
+  }
+
+  function renderAll() {
+    screen.classList.remove('code-l1', 'code-l2', 'code-l3', 'code-l4');
+    screen.classList.add('code-l' + state.level);
+    screen.classList.toggle('code-noview', !state.view);
+    if (!bumpOn() && target === 'bump') target = 'main';
+    renderProgram();
+    renderPool();
+    renderButtons();
+  }
+
+  // ---------- Editing: tap, long press and drag ----------
+
+  // A long press reads a piece's name even with read aloud off; everything
+  // else is read only when read aloud is on.
+  const speak = (text) => G.say(text, true);
+  const say = (text) => G.say(text);
+  function hmm(text) {
+    playNotes(HMM, 'triangle', 0.16);
+    if (text) say(text);
+  }
+
+  function addPiece(t, at, row) {
+    row = row || target;
+    if (t === 'BUMP') {
+      if (!state.bump) state.bump = [];
+      target = 'bump';
+      sfx.drop();
+      save();
+      renderAll();
+      return;
+    }
+    const list = rowList(row);
+    if (row === 'bump' && !SIMPLE.includes(t)) { hmm(tr('code.bug.bumpOnly')); return; }
+    const pos = at == null ? list.length : at;
+    const total = prog().length + (state.bump ? state.bump.length : 0);
+    if (total >= MAX_PIECES) { hmm(tr('code.bug.full')); return; }
+    if (t === 'LOOP' && insideLoop(list, pos)) { hmm(tr('code.bug.nest')); return; }
+    const p = newPiece(t);
+    // Tapping the same piece again counts it up, like pressing a robot
+    // button again: Forward, Forward, Forward makes one Forward 3.
+    const last = list[list.length - 1];
+    if (at == null && COUNT_UP.includes(t) && last && last.t === t && last.snd === p.snd && last.n < 9) {
+      const up = Object.assign({}, last, { n: last.n + 1 });
+      const test = list.slice(0, -1).concat([up]);
+      if (row === 'main' && moveTotal(test) > MAX_MOVES) { hmm(tr('code.bug.moves')); return; }
+      last.n++;
+      sfx.drop();
+      save();
+      renderAll();
+      say(String(last.n));
+      return;
+    }
+    const next = list.slice(0, pos).concat([p], list.slice(pos));
+    if (row === 'main' && moveTotal(next) > MAX_MOVES) { hmm(tr('code.bug.moves')); return; }
+    list.splice(pos, 0, p);
+    sfx.drop();
+    save();
+    renderAll();
+  }
+
+  let press = null; // the pointer on a piece: { el, x, y, timer, long, drag, spots }
+  function onDown(e) {
+    const el = e.target.closest('.cpiece');
+    if (!el || e.button > 0) return;
+    e.preventDefault();
+    press = { el, x: e.clientX, y: e.clientY, long: false, drag: null };
+    press.timer = setTimeout(() => {
+      if (!press || press.drag) return;
+      press.long = true;
+      el.classList.add('said');
+      setTimeout(() => el.classList.remove('said'), 600);
+      speak(el.getAttribute('aria-label'));
+    }, 550);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+  }
+  function onMove(e) {
+    if (!press) return;
+    if (!press.drag && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10 && !press.long && !run) {
+      clearTimeout(press.timer);
+      if (press.el.classList.contains('bump-head')) return;
+      // Where every piece is now. Drop spots come from this snapshot, and the
+      // caret floats over the rows, so nothing moves while dragging (a loop
+      // that wrapped to a new line used to jump back and forth).
+      press.spots = snapshot();
+      const ghost = press.el.cloneNode(true);
+      ghost.classList.add('drag-ghost', 'code-ghost');
+      ghost.style.width = press.el.offsetWidth + 'px';
+      ghost.style.height = press.el.offsetHeight + 'px';
+      document.body.appendChild(ghost);
+      press.drag = ghost;
+      if (press.el.dataset.row) press.el.classList.add('ghost-src');
+    }
+    if (press.drag) {
+      press.drag.style.left = e.clientX + 'px';
+      press.drag.style.top = e.clientY + 'px';
+      showCaret(dropSpot(e, press.spots));
+    }
+  }
+  function endPress() {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onCancel);
+    if (press) {
+      clearTimeout(press.timer);
+      if (press.drag) press.drag.remove();
+      press.el.classList.remove('ghost-src');
+    }
+    showCaret(null);
+  }
+  function onCancel() { endPress(); press = null; }
+  function onUp(e) {
+    const p = press;
+    endPress();
+    press = null;
+    if (!p || p.long) return;
+    const el = p.el;
+    if (p.drag) { drop(el, dropSpot(e, p.spots)); return; }
+    if (run) return;
+    if (el.dataset.add) { addPiece(el.dataset.add); return; }
+    if (el.dataset.row === 'bumphead') { target = 'bump'; sfx.tap(); renderProgram(); openPopup('bumphead', -1); return; }
+    if (el.dataset.row) { target = el.dataset.row; openPopup(el.dataset.row, Number(el.dataset.i)); }
+  }
+  [programEl, bumpEl, poolEl].forEach((el) => el.addEventListener('pointerdown', onDown));
+  // Tap an empty part of a row to send new pieces there.
+  [[programEl, 'main'], [bumpEl, 'bump']].forEach(([el, row]) => el.addEventListener('click', (e) => {
+    if (e.target.closest('.cpiece') || run || !bumpOn()) return;
+    target = row;
+    renderProgram();
+  }));
+  // Keyboard: Enter or Space on a piece does what a tap does.
+  [programEl, bumpEl, poolEl].forEach((box) => box.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const el = e.target.closest('.cpiece');
+    if (!el || run) return;
+    e.preventDefault();
+    if (el.dataset.add) addPiece(el.dataset.add);
+    else if (el.dataset.row === 'bumphead') openPopup('bumphead', -1);
+    else if (el.dataset.row) openPopup(el.dataset.row, Number(el.dataset.i));
+  }));
+
+  function snapshot() {
+    const rows = [];
+    for (const [el, row] of [[programEl, 'main'], [bumpEl, 'bump']]) {
+      if (row === 'bump' && bumpBox.hidden) continue;
+      rows.push({
+        row,
+        box: el.getBoundingClientRect(),
+        pieces: [...el.querySelectorAll('.cpiece[data-row="' + row + '"]')].map((p) => p.getBoundingClientRect()),
+      });
+    }
+    return rows;
+  }
+  // Where a dragged piece would land: { row, at, x, y, h } or null (outside the rows).
+  function dropSpot(e, rows) {
+    for (const { row, box, pieces } of rows || []) {
+      if (e.clientX < box.left - 10 || e.clientX > box.right + 10 || e.clientY < box.top - 14 || e.clientY > box.bottom + 14) continue;
+      let at = pieces.length;
+      for (let k = 0; k < pieces.length; k++) {
+        const pr = pieces[k];
+        if (e.clientY < pr.top) { at = k; break; }
+        if (e.clientY <= pr.bottom && e.clientX < pr.left + pr.width / 2) { at = k; break; }
+      }
+      const ref = pieces[at];
+      const last = pieces[pieces.length - 1];
+      const spot = { row, at };
+      if (ref) Object.assign(spot, { x: ref.left + ref.width * 0.1, y: ref.top, h: ref.height });
+      else if (last) Object.assign(spot, { x: last.right - last.width * 0.05, y: last.top, h: last.height });
+      else Object.assign(spot, { x: box.left + 14, y: box.top + 8, h: box.height - 16 });
+      return spot;
+    }
+    return null;
+  }
+  const caret = document.createElement('span');
+  caret.className = 'code-caret';
+  caret.hidden = true;
+  document.body.appendChild(caret);
+  function showCaret(spot) {
+    caret.hidden = !spot;
+    if (!spot) return;
+    caret.style.left = spot.x - 3 + 'px';
+    caret.style.top = spot.y + 'px';
+    caret.style.height = spot.h + 'px';
+  }
+  function drop(el, spot) {
+    if (el.dataset.add) { if (spot) addPiece(el.dataset.add, spot.at, spot.row); return; }
+    const fromRow = el.dataset.row, from = Number(el.dataset.i);
+    const list = rowList(fromRow);
+    const [p] = list.splice(from, 1);
+    if (!spot) { sfx.remove(); save(); renderAll(); return; } // dragged out: taken out
+    const to = rowList(spot.row);
+    let at = spot.at;
+    if (spot.row === fromRow && at > from) at--;
+    const bad = (spot.row === 'bump' && !SIMPLE.includes(p.t)) || (p.t === 'LOOP' && insideLoop(to, at)) ||
+      (moveTotal(spot.row === 'main' ? to.slice(0, at).concat([p], to.slice(at)) : prog()) > MAX_MOVES);
+    if (bad) { list.splice(from, 0, p); hmm(); renderAll(); return; }
+    to.splice(at, 0, p);
+    sfx.drop();
+    save();
+    renderAll();
+  }
+
+  // ---------- Set-up pop-ups ----------
+  // Tap a piece in the program to set it up. Sliders, pictures and bells,
+  // never a keyboard. At Level 1 the heading isn't shown; it is read aloud
+  // instead (with read aloud on).
+
+  const pop = $('#code-pop');
+  const popBox = $('#code-pop-box');
+  let popClose = null;
+  function openPopup(row, i) {
+    const list = row === 'bumphead' ? null : rowList(row);
+    const p = list ? list[i] : { t: 'BUMP' };
+    const draft = JSON.parse(JSON.stringify(p));
+    const heading = popupHeading(p.t);
+    popBox.innerHTML = '<h3 class="code-pop-h">' + heading + '</h3>' +
+      '<div class="code-pop-piece"><span class="piece cpiece big"></span></div>' +
+      '<div class="code-pop-body"></div>' +
+      '<div class="code-pop-acts">' +
+      '<button class="btn gray code-pop-del" type="button" aria-label="' + tr('code.remove') + '">' + icon.clear + '</button>' +
+      '<button class="btn green code-pop-ok" type="button" aria-label="' + tr('code.done') + '">' + icon.check + '</button></div>';
+    const preview = popBox.querySelector('.code-pop-piece .piece');
+    const body = popBox.querySelector('.code-pop-body');
+    const refresh = () => { preview.innerHTML = pieceSvg(draft); };
+    // Whether a new value fits under the 100-move limit.
+    const fits = (q) => {
+      if (row !== 'main') return true;
+      const test = list.slice();
+      test[i] = q;
+      return moveTotal(test) <= MAX_MOVES;
+    };
+    refresh();
+    fillPopup(body, draft, refresh, fits);
+    pop.hidden = false;
+    say(state.level === 1 ? heading + ' ' + pieceName(draft) : heading);
+    popClose = (keep) => {
+      pop.hidden = true;
+      popClose = null;
+      if (keep === 'del') {
+        if (row === 'bumphead') { state.bump = null; target = 'main'; } else list.splice(i, 1);
+        sfx.remove();
+      } else if (keep && list) list[i] = draft;
+      save();
+      renderAll();
+    };
+    popBox.querySelector('.code-pop-del').addEventListener('click', () => popClose('del'));
+    popBox.querySelector('.code-pop-ok').addEventListener('click', () => { sfx.tap(); popClose(true); });
+  }
+  pop.addEventListener('click', (e) => { if (e.target === pop && popClose) popClose(true); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && popClose) popClose(true); });
+
+  function popupHeading(t) {
+    if (MOVES.includes(t) || t === 'LOOP' || t === 'BEEP') return tr('code.howMany');
+    if (t === 'WAIT') return tr('code.howLong');
+    if (t === 'LOOK') return tr('code.whichPic');
+    if (t === 'SOUND') return tr('code.whichSound');
+    if (t === 'MUSIC') return tr('code.makeTune');
+    if (t === 'DRAW') return tr('code.drawPic');
+    if (t === 'IF') return tr('code.ifTitle');
+    if (t === 'CLAP' || t === 'SHADOW') return tr('code.giveUp');
+    return tr('code.p.' + t);
+  }
+
+  // A slider with big − and + buttons, and dots (or seconds) that match it.
+  function slider(box, d, fits, refresh, label) {
+    const set = SETTINGS[d.t];
+    const vals = set.values;
+    const wrap = document.createElement('div');
+    wrap.className = 'code-slider-wrap';
+    if (label) wrap.innerHTML = '<p class="code-pop-sub">' + label + '</p>';
+    wrap.insertAdjacentHTML('beforeend', '<div class="code-slider">' +
+      '<button class="btn code-pm" type="button" data-d="-1" aria-label="' + tr('code.less') + '">−</button>' +
+      '<input type="range" min="0" max="' + (vals.length - 1) + '" step="1" aria-label="' + (label || popupHeading(d.t)) + '">' +
+      '<button class="btn code-pm" type="button" data-d="1" aria-label="' + tr('code.more') + '">+</button></div>' +
+      '<div class="code-dots" aria-hidden="true"></div>');
+    box.appendChild(wrap);
+    wrap.style.setProperty('--pc', COLORS[d.t][0]);
+    const range = wrap.querySelector('input');
+    const dotsEl = wrap.querySelector('.code-dots');
+    const seconds = set.key === 'limit' || d.t === 'WAIT';
+    const show = () => {
+      const k = vals.indexOf(d[set.key]);
+      range.value = k;
+      range.style.setProperty('--fill', (k / (vals.length - 1)) * 100 + '%');
+      dotsEl.innerHTML = seconds ? '<b>' + tr('code.nSecs', { n: d[set.key] }) + '</b>' : '<i></i>'.repeat(d[set.key]);
+      refresh();
+    };
+    const pick = (k) => {
+      k = Math.max(0, Math.min(vals.length - 1, k));
+      const q = Object.assign({}, d, { [set.key]: vals[k] });
+      if (vals[k] > d[set.key] && !fits(q)) { hmm(tr('code.bug.moves')); show(); return; }
+      d[set.key] = vals[k];
+      show();
+    };
+    range.addEventListener('input', () => { pick(Number(range.value)); sfx.tap(); });
+    range.addEventListener('change', () => say(String(d[set.key])));
+    wrap.querySelectorAll('.code-pm').forEach((b) => b.addEventListener('click', () => {
+      pick(vals.indexOf(d[set.key]) + Number(b.dataset.d)); sfx.tap(); say(String(d[set.key]));
+    }));
+    show();
+  }
+
+  function fillPopup(body, d, refresh, fits) {
+    const t = d.t;
+    body.innerHTML = '';
+    if (t === 'SOUND') {
+      body.insertAdjacentHTML('beforeend', '<div class="code-choices">' + SOUND_IDS.map((id) =>
+        '<button class="code-opt snd" type="button" data-id="' + id + '" aria-label="' + tr('code.snd.' + id) + '">' + SOUNDS[id].icon + '</button>').join('') + '</div>');
+      const sync = () => body.querySelectorAll('.snd').forEach((b) => b.classList.toggle('on', b.dataset.id === d.snd));
+      body.querySelectorAll('.snd').forEach((b) => b.addEventListener('click', () => {
+        d.snd = b.dataset.id; sync(); refresh();
+        const s = SOUNDS[d.snd];
+        playNotes(s.notes, s.type, s.vol);
+      }));
+      sync();
+      slider(body, d, fits, refresh, tr('code.howMany'));
+    } else if (t === 'IF') {
+      // Which sensor, how long to listen, then one piece for "yes" and one for "no".
+      const opts = ['F', 'B', 'L', 'R', 'SOUND', 'LOOK', 'STOP'];
+      const pickRow = (k) => '<div class="code-if-pick" data-side="' + k + '"><em>' + tr('code.' + k) + '</em>' +
+        opts.map((t2) => '<button class="code-opt small" type="button" data-t="' + t2 + '" aria-label="' + tr('code.p.' + t2) + '">' + pieceSvg(newPiece(t2), true) + '</button>').join('') +
+        '<button class="code-opt small none" type="button" data-t="" aria-label="' + tr('code.nothing') + '"></button></div>';
+      body.insertAdjacentHTML('beforeend', '<div class="code-choices sensors">' + ['CLAP', 'SHADOW'].map((s) =>
+        '<button class="code-opt sensor" type="button" data-s="' + s + '" aria-label="' + tr('code.p.' + s) + '">' + pieceSvg({ t: s }) + '</button>').join('') + '</div>');
+      slider(body, d, fits, refresh, tr('code.listenFor'));
+      body.insertAdjacentHTML('beforeend', pickRow('yes') + pickRow('no') + '<div class="code-if-edit" hidden></div>');
+      // The piece picked for a side is set up right here, under the rows.
+      const editBox = body.querySelector('.code-if-edit');
+      const edit = (k) => {
+        const q = d[k];
+        editBox.hidden = !q || !(SETTINGS[q.t] || q.t === 'LOOK');
+        if (editBox.hidden) return;
+        editBox.innerHTML = '<p class="code-if-edit-h"><span class="piece cpiece">' + pieceSvg(q) + '</span>' + tr('code.' + k) + '</p>';
+        const sideRefresh = () => { editBox.querySelector('.piece').innerHTML = pieceSvg(q); refresh(); };
+        const inner = document.createElement('div');
+        editBox.appendChild(inner);
+        fillPopup(inner, q, sideRefresh, (q2) => fits(Object.assign({}, d, { [k]: q2 })));
+        editBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      };
+      const sync = () => {
+        body.querySelectorAll('.sensor').forEach((b) => b.classList.toggle('on', b.dataset.s === d.sensor));
+        ['yes', 'no'].forEach((k) => body.querySelectorAll('[data-side="' + k + '"] .code-opt').forEach((b) =>
+          b.classList.toggle('on', (d[k] ? d[k].t : '') === b.dataset.t)));
+      };
+      body.querySelectorAll('.sensor').forEach((b) => b.addEventListener('click', () => { d.sensor = b.dataset.s; sync(); refresh(); sfx.tap(); say(tr('code.p.' + d.sensor)); }));
+      ['yes', 'no'].forEach((k) => body.querySelectorAll('[data-side="' + k + '"] .code-opt').forEach((b) => b.addEventListener('click', () => {
+        // Tapping the piece already picked just opens its settings again.
+        if (d[k] && d[k].t === b.dataset.t) { edit(k); sfx.tap(); return; }
+        const q = b.dataset.t ? newPiece(b.dataset.t) : null;
+        if (!fits(Object.assign({}, d, { [k]: q }))) { hmm(tr('code.bug.moves')); return; }
+        d[k] = q; sync(); refresh(); sfx.tap();
+        edit(k);
+        say(tr('code.' + k) + ': ' + (q ? pieceName(q) : tr('code.nothing')));
+      })));
+      sync();
+    } else if (SETTINGS[t]) {
+      slider(body, d, fits, refresh);
+    } else if (t === 'LOOK') {
+      body.innerHTML = '<div class="code-choices pics">' + PICTURE_IDS.map((id) =>
+        '<button class="code-opt pic" type="button" data-id="' + id + '" aria-label="' + tr('code.pic.' + id) + '">' + ledGrid(PICTURES[id]) + '</button>').join('') + '</div>';
+      const sync = () => body.querySelectorAll('.pic').forEach((b) => b.classList.toggle('on', b.dataset.id === d.pic));
+      body.querySelectorAll('.pic').forEach((b) => b.addEventListener('click', () => { d.pic = b.dataset.id; sync(); refresh(); sfx.tap(); say(tr('code.pic.' + d.pic)); }));
+      sync();
+    } else if (t === 'MUSIC') {
+      body.innerHTML = '<div class="code-bells">' + BELLS.map((c, k) =>
+        '<button class="code-bell" type="button" data-k="' + k + '" style="--bell:' + c + ';height:' + (130 - k * 9) + 'px" aria-label="' + tr('code.note', { n: k + 1 }) + '"></button>').join('') + '</div>' +
+        '<div class="code-tune"><div class="code-notes"></div><button class="btn gray code-undo" type="button" aria-label="' + tr('code.undo') + '">' + icon.undo + '</button>' +
+        '<button class="btn pink code-play" type="button" aria-label="' + tr('code.listen') + '">' + icon.go + '</button></div>';
+      const notesEl = body.querySelector('.code-notes');
+      const sync = () => {
+        notesEl.innerHTML = d.notes.map((k) => '<i style="background:' + BELLS[k] + '"></i>').join('') + '<i class="empty"></i>'.repeat(8 - d.notes.length);
+      };
+      body.querySelectorAll('.code-bell').forEach((b) => b.addEventListener('click', () => {
+        const k = Number(b.dataset.k);
+        playNotes([[NOTE[k], 0.3]], 'triangle', 0.2);
+        if (d.notes.length >= 8) { hmm(); return; }
+        d.notes.push(k);
+        sync();
+      }));
+      body.querySelector('.code-undo').addEventListener('click', () => { d.notes.pop(); sync(); sfx.remove(); });
+      body.querySelector('.code-play').addEventListener('click', () => playNotes(d.notes.map((k) => [NOTE[k], 0.3]), 'triangle', 0.2));
+      sync();
+    } else if (t === 'DRAW') {
+      // Starts blank; the eraser turns every light off to start over.
+      body.innerHTML = '<div class="code-draw-wrap"><div class="code-draw">' + d.draw.join('').split('').map((c, k) =>
+        '<button class="code-cell' + (c === '#' ? ' on' : '') + '" type="button" data-k="' + k + '" aria-label="' + tr('code.light', { x: (k % 5) + 1, y: Math.floor(k / 5) + 1 }) + '" aria-pressed="' + (c === '#') + '"></button>').join('') +
+        '</div><button class="btn gray code-wipe" type="button">' + icon.eraser + '<span class="code-wipe-word">' + tr('code.wipe') + '</span></button></div>';
+      body.querySelectorAll('.code-cell').forEach((b) => b.addEventListener('click', () => {
+        const k = Number(b.dataset.k), y = Math.floor(k / 5), x = k % 5;
+        const r = [...d.draw[y]];
+        r[x] = r[x] === '#' ? '.' : '#';
+        d.draw[y] = r.join('');
+        b.classList.toggle('on', r[x] === '#');
+        b.setAttribute('aria-pressed', String(r[x] === '#'));
+        refresh();
+        sfx.tap();
+      }));
+      body.querySelector('.code-wipe').addEventListener('click', () => {
+        d.draw = BLANK.slice();
+        body.querySelectorAll('.code-cell').forEach((b) => { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
+        refresh();
+        sfx.remove();
+      });
+    }
+  }
+  function ledGrid(rows) {
+    return '<span class="code-ledgrid">' + rows.join('').split('').map((c) => '<i class="' + (c === '#' ? 'lit' : '') + '"></i>').join('') + '</span>';
+  }
+
+  // ---------- The map pop-up ----------
+  // Every level can clear the obstacles. From Level 3 the map can also change
+  // size, get walls, a new ground and other obstacles.
+
+  function mapPopup() {
+    if (run) return;
+    const full = state.level >= 3;
+    const swatch = (id) => '<canvas class="code-obst" width="16" height="16" data-g="' + id + '"></canvas>';
+    const obst = (id) => '<canvas class="code-obst" width="16" height="16" data-o="' + id + '"></canvas>';
+    const sizeIcon = (id) => { const [w, h] = MAP_SIZES[id]; return '<span class="code-size" style="--w:' + w + ';--h:' + h + '"></span><b>' + w + '×' + h + '</b>'; };
+    const row = (cls, label, ids, inner, aria) => '<p class="code-pop-sub">' + label + '</p><div class="code-choices ' + cls + '">' +
+      ids.map((id) => '<button class="code-opt" type="button" data-v="' + id + '" aria-label="' + aria(id) + '">' + inner(id) + '</button>').join('') + '</div>';
+    popBox.innerHTML = '<h3 class="code-pop-h">' + tr('code.map') + '</h3>' +
+      (full
+        ? row('map-size', tr('code.mapSize'), Object.keys(MAP_SIZES), sizeIcon, (id) => tr('code.size.' + id)) +
+          row('map-walls', tr('code.edges'), ['open', 'walls'], (id) => '<span class="code-edge ' + id + '"></span>', (id) => tr('code.edge.' + id)) +
+          row('map-ground', tr('code.ground'), GROUND_IDS, swatch, (id) => tr('code.gr.' + id)) +
+          row('map-brush', tr('code.obstacle'), groundOf().obstacles, obst, (id) => tr('code.ob.' + id))
+        : '') +
+      '<div class="code-pop-acts">' +
+      '<button class="btn red code-map-clear" type="button">' + icon.eraser + '<span class="code-wipe-word">' + tr('code.clearMap') + '</span></button>' +
+      '<button class="btn green code-pop-ok" type="button" aria-label="' + tr('code.done') + '">' + icon.check + '</button></div>';
+    popBox.querySelectorAll('canvas.code-obst').forEach((c) => {
+      c.getContext('2d').drawImage(c.dataset.g ? groundTile(c.dataset.g) : obstacleTile(c.dataset.o), 0, 0);
+    });
+    const sync = () => {
+      const on = { 'map-size': state.map.size, 'map-walls': state.map.walls ? 'walls' : 'open', 'map-ground': state.map.ground, 'map-brush': brushFor() };
+      Object.keys(on).forEach((cls) => popBox.querySelectorAll('.' + cls + ' .code-opt').forEach((b) => b.classList.toggle('on', b.dataset.v === on[cls])));
+    };
+    const changed = (resize) => {
+      if (resize) { sizeBoard(); resetRobot(); }
+      save();
+      sfx.tap();
+      mapPopup();
+    };
+    popBox.querySelectorAll('.map-size .code-opt').forEach((b) => b.addEventListener('click', () => { state.map.size = b.dataset.v; changed(true); }));
+    popBox.querySelectorAll('.map-walls .code-opt').forEach((b) => b.addEventListener('click', () => { state.map.walls = b.dataset.v === 'walls'; changed(true); }));
+    popBox.querySelectorAll('.map-ground .code-opt').forEach((b) => b.addEventListener('click', () => { state.map.ground = b.dataset.v; changed(false); }));
+    popBox.querySelectorAll('.map-brush .code-opt').forEach((b) => b.addEventListener('click', () => { state.brush = b.dataset.v; save(); sync(); sfx.tap(); }));
+    popBox.querySelector('.code-map-clear').addEventListener('click', () => {
+      // A fresh map: no obstacles, and Roversa back on its start square.
+      state.map.obstacles = {};
+      resetRobot();
+      clearMarks();
+      save();
+      sfx.remove();
+      say(tr('code.clearMap'));
+    });
+    popBox.querySelector('.code-pop-ok').addEventListener('click', () => { sfx.tap(); popClose(true); });
+    sync();
+    pop.hidden = false;
+    popClose = () => { pop.hidden = true; popClose = null; renderAll(); };
+  }
+  $('#code-map').addEventListener('click', () => { sfx.tap(); mapPopup(); });
+
+  // ---------- Sensors on the screen ----------
+  // On-screen buttons stand in for the robot's clap and shadow sensors. The
+  // microphone can listen for real claps too, once the player turns it on.
+
+  const sensorEl = $('#code-sensor');
+  let listening = null; // { kind, done }
+  let mic = null;
+
+  function waitSensor(kind, ms) {
+    return new Promise((resolve) => {
+      const done = (heard) => {
+        if (!listening) return;
+        clearTimeout(listening.timer);
+        clearInterval(listening.tick);
+        listening = null;
+        sensorEl.hidden = true;
+        resolve(heard);
+      };
+      const t0 = Date.now();
+      listening = { kind, done, timer: setTimeout(() => done(false), ms) };
+      const isClap = kind === 'CLAP';
+      sensorEl.innerHTML = '<div class="code-sensor-box">' +
+        '<button class="btn code-sense" type="button"><span class="piece big">' + pieceSvg({ t: kind }) + '</span>' +
+        '<span class="code-sense-word">' + tr(isClap ? 'code.clapNow' : 'code.shadowNow') + '</span></button>' +
+        '<div class="code-sense-side"><span class="code-timer"><i></i></span>' +
+        (mediaSupported()
+          ? (isClap
+            ? '<button class="icon-btn code-mic' + (mic ? ' on' : '') + '" type="button" aria-pressed="' + Boolean(mic) + '" aria-label="' + tr('code.mic') + '" title="' + tr('code.mic') + '">' + icon.mic + '</button>'
+            : '<button class="icon-btn code-cam' + (eye ? ' on' : '') + '" type="button" aria-pressed="' + Boolean(eye) + '" aria-label="' + tr('code.cam') + '" title="' + tr('code.cam') + '">' + icon.camera + '</button>')
+          : '') +
+        '</div></div>';
+      sensorEl.hidden = false;
+      const bar = sensorEl.querySelector('.code-timer i');
+      listening.tick = setInterval(() => { bar.style.width = Math.max(0, 100 - ((Date.now() - t0) / ms) * 100) + '%'; }, 100);
+      sensorEl.querySelector('.code-sense').addEventListener('click', () => done(true));
+      const micBtn = sensorEl.querySelector('.code-mic');
+      if (micBtn) micBtn.addEventListener('click', () => toggleMic());
+      const camBtn = sensorEl.querySelector('.code-cam');
+      if (camBtn) camBtn.addEventListener('click', () => toggleCamera());
+      if (eye && !isClap) sensorEl.querySelector('.code-sense-side').insertAdjacentHTML('beforeend', meterHtml);
+      say(tr(isClap ? 'code.clapNow' : 'code.shadowNow'));
+    });
+  }
+  function stopListening() { if (listening) listening.done(false); }
+
+  // The microphone hears claps, and the camera sees a shadow (a hand over
+  // it). Both are worked out on this device: nothing is sent anywhere.
+  const mediaSupported = () => Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+
+  async function toggleMic() {
+    if (mic) {
+      mic.stream.getTracks().forEach((tk) => tk.stop());
+      cancelAnimationFrame(mic.raf);
+      mic = null;
+    } else {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } });
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const ac = new AC();
+        const analyser = ac.createAnalyser();
+        analyser.fftSize = 1024;
+        ac.createMediaStreamSource(stream).connect(analyser);
+        mic = { stream, analyser, buf: new Float32Array(analyser.fftSize), quiet: 0.02, last: 0 };
+        const listen = () => {
+          if (!mic) return;
+          mic.analyser.getFloatTimeDomainData(mic.buf);
+          let peak = 0, sum = 0;
+          for (const v of mic.buf) { peak = Math.max(peak, Math.abs(v)); sum += v * v; }
+          const rms = Math.sqrt(sum / mic.buf.length);
+          // A clap is a sudden loud spike well above the room's usual noise.
+          if (peak > 0.5 && rms > mic.quiet * 6 && Date.now() - mic.last > 400) {
+            mic.last = Date.now();
+            if (listening && listening.kind === 'CLAP') listening.done(true);
+          }
+          mic.quiet = mic.quiet * 0.98 + Math.min(rms, 0.1) * 0.02;
+          mic.raf = requestAnimationFrame(listen);
+        };
+        listen();
+      } catch (e) {
+        hmm(tr('code.micNo'));
+      }
+    }
+    document.querySelectorAll('.code-mic').forEach((b) => {
+      b.classList.toggle('on', Boolean(mic));
+      b.setAttribute('aria-pressed', String(Boolean(mic)));
+    });
+  }
+  $('#code-mic').addEventListener('click', () => { sfx.tap(); toggleMic(); });
+
+  // The camera as a light sensor, like the robot's lights measuring light.
+  // The picture is never shown or kept: a few times a second it is shrunk to
+  // a tiny grid, and only two numbers are read from it, how bright it is and
+  // how much detail it has. A hand over the camera makes it darker, or (when
+  // the camera brightens itself) flat and blurry, so either counts as a shadow.
+  // The prompt shows a light meter instead of the picture.
+  let eye = null;
+  const meterHtml = '<span class="code-light" aria-hidden="true"><i></i><b></b></span>';
+  const SHADOW_AT = 0.65; // darker than this share of the usual light
+  async function toggleCamera() {
+    if (eye) {
+      eye.stream.getTracks().forEach((tk) => tk.stop());
+      clearInterval(eye.tick);
+      eye.video.remove();
+      eye = null;
+    } else {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 160, height: 120 } });
+        const video = document.createElement('video');
+        video.className = 'code-cam-hidden';
+        video.muted = true;
+        video.playsInline = true;
+        video.setAttribute('playsinline', '');
+        video.srcObject = stream;
+        document.body.appendChild(video);
+        await video.play().catch(() => {});
+        const c = document.createElement('canvas');
+        c.width = 16; c.height = 12;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        eye = { stream, video, usual: null, usualDetail: null, dark: 0, frames: 0 };
+        eye.tick = setInterval(() => {
+          if (!eye || video.readyState < 2) return;
+          g.drawImage(video, 0, 0, c.width, c.height);
+          const px = g.getImageData(0, 0, c.width, c.height).data;
+          const n = px.length / 4;
+          let sum = 0, sq = 0;
+          for (let k = 0; k < px.length; k += 4) {
+            const v = px[k] * 0.3 + px[k + 1] * 0.59 + px[k + 2] * 0.11;
+            sum += v; sq += v * v;
+          }
+          const light = sum / n;
+          const detail = Math.sqrt(Math.max(0, sq / n - light * light));
+          eye.frames++;
+          if (eye.usual == null) { eye.usual = light; eye.usualDetail = detail; }
+          const ratio = light / Math.max(eye.usual, 1);
+          const flat = detail / Math.max(eye.usualDetail, 1);
+          const shadow = eye.frames > 3 && (light < 20 || ratio < SHADOW_AT || (flat < 0.45 && ratio < 0.95));
+          eye.dark = shadow ? eye.dark + 1 : 0;
+          // The usual level follows slow changes in the room, but not a shadow.
+          if (!shadow) {
+            eye.usual = eye.usual * 0.9 + light * 0.1;
+            eye.usualDetail = eye.usualDetail * 0.9 + detail * 0.1;
+          }
+          // The meter: how much light gets in, with a mark where shadow starts.
+          const level = shadow ? Math.min(ratio, flat, SHADOW_AT) * 0.8 : Math.min(1, ratio);
+          sensorEl.querySelectorAll('.code-light i').forEach((el) => { el.style.width = Math.round(level * 100) + '%'; });
+          sensorEl.querySelectorAll('.code-light').forEach((el) => el.classList.toggle('dark', shadow));
+          if (eye.dark >= 2 && listening && listening.kind === 'SHADOW') listening.done(true);
+        }, 120);
+        const side = sensorEl.querySelector('.code-sense-side');
+        if (listening && listening.kind === 'SHADOW' && side && !side.querySelector('.code-light')) side.insertAdjacentHTML('beforeend', meterHtml);
+      } catch (e) {
+        hmm(tr('code.camNo'));
+      }
+    }
+    sensorEl.querySelectorAll('.code-light').forEach((el) => { if (!eye) el.remove(); });
+    document.querySelectorAll('.code-cam').forEach((b) => {
+      b.classList.toggle('on', Boolean(eye));
+      b.setAttribute('aria-pressed', String(Boolean(eye)));
+    });
+  }
+  $('#code-cam').addEventListener('click', () => { sfx.tap(); toggleCamera(); });
+  // Leaving the screen turns both off.
+  function sensorsOff() {
+    if (mic) toggleMic();
+    if (eye) toggleCamera();
+  }
+
+  // ---------- Running a program ----------
+
+  let run = null; // { stop, stepping, gate, moves, bumping, at }
+  const sleep = (ms) => new Promise((res) => {
+    const t = setTimeout(res, ms);
+    if (run) run.wake = () => { clearTimeout(t); res(); };
+  });
+
+  // Every piece to run, in order: loops are unrolled, one item per piece.
+  function* plan(list) {
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (p.t === 'LOOP') {
+        const { end, stop } = loopEnd(list, i);
+        for (let round = 1; round <= p.n; round++) {
+          yield { i, p, loop: { at: i, round, of: p.n }, mark: true };
+          for (let j = i + 1; j < stop; j++) yield { i: j, p: list[j], loop: { at: i, round, of: p.n } };
+          if (end >= 0) yield { i: end, p: list[end], loop: { at: i, round, of: p.n }, mark: true };
+        }
+        i = end >= 0 ? end : stop - 1;
+      } else if (p.t === 'END') yield { i, p, bug: 'end' };
+      else yield { i, p };
+    }
+  }
+
+  // Lights up the piece running now (and the loop's round, like "2/4").
+  function mark(i, row, loop) {
+    const box = row === 'bump' ? bumpEl : row ? programEl : screen;
+    box.querySelectorAll('.cpiece.running').forEach((el) => el.classList.remove('running'));
+    if (row !== 'bump') programEl.querySelectorAll('.code-band .round').forEach((el) => el.remove());
+    if (i == null) return;
+    const el = (row === 'bump' ? bumpEl : programEl).querySelector('.cpiece[data-row="' + row + '"][data-i="' + i + '"]');
+    if (el) {
+      el.classList.add('running');
+      el.classList.remove('done');
+    }
+    if (loop) {
+      const band = programEl.querySelector('.code-band[data-at="' + loop.at + '"]');
+      if (band) {
+        const tag = document.createElement('span');
+        tag.className = 'round';
+        tag.textContent = loop.round + '/' + loop.of;
+        band.appendChild(tag);
+      }
+    }
+  }
+  function markDone(i, row) {
+    const el = (row === 'bump' ? bumpEl : programEl).querySelector('.cpiece[data-row="' + row + '"][data-i="' + i + '"]');
+    if (el) el.classList.add('done');
+  }
+  function clearMarks() {
+    screen.querySelectorAll('.cpiece.done, .code-if-side.picked').forEach((el) => el.classList.remove('done', 'picked'));
+  }
+
+  // A program problem: one signal, a curious "hmm" and a "?" (never a sad face).
+  async function bug(text) {
+    bubble = true;
+    hmm(text);
+    if (run) run.stop = true;
+  }
+
+  async function oneMove(cmd) {
+    if (run.moves >= MAX_MOVES) { await bug(tr('code.bug.moves')); return false; }
+    run.moves++;
+    if (cmd === 'L' || cmd === 'R') {
+      const d = cmd === 'L' ? -1 : 1;
+      robot.dir = (robot.dir + d + 4) % 4;
+      sfx.turn();
+      await tween({ ang: robot.ang + (d * Math.PI) / 2 }, TURN_MS);
+      return true;
+    }
+    const d = cmd === 'F' ? robot.dir : (robot.dir + 2) % 4;
+    const nx = robot.x + E.DX[d], ny = robot.y + E.DY[d];
+    if ((state.map.walls && !inMap(nx, ny)) || obstacleAt(nx, ny)) {
+      await bumped();
+      return !run.stop;
+    }
+    robot.x = nx; robot.y = ny;
+    sfx.move();
+    await tween({ rx: nx, ry: ny }, MOVE_MS);
+    route.push({ x: nx, y: ny });
+    return true;
+  }
+
+  // Roversa bumps into a wall or an obstacle: it stays put, and at Level 4
+  // the "When Roversa bumps" rule runs, then the program carries on.
+  async function bumped() {
+    sfx.bump();
+    await wiggle();
+    if (!bumpOn() || !state.bump.length || run.bumping) return;
+    run.bumping = true;
+    animateLeds(FRAMES.BUMP);
+    await sleep(700);
+    restoreLeds();
+    for (let k = 0; k < state.bump.length && !run.stop; k++) {
+      mark(k, 'bump');
+      await doPiece(state.bump[k]);
+      markDone(k, 'bump');
+      await sleep(PAUSE_MS);
+    }
+    mark(null, 'bump');
+    bumpEl.querySelectorAll('.cpiece.done').forEach((el) => el.classList.remove('done'));
+    run.bumping = false;
+  }
+
+  async function playSound(s, times) {
+    for (let k = 0; k < (times || 1) && !run.stop; k++) await sleep(playNotes(s.notes, s.type, s.vol) + 120);
+  }
+
+  async function doPiece(p) {
+    switch (p.t) {
+      case 'F': case 'B': case 'L': case 'R':
+        for (let k = 0; k < (p.n || 1) && !run.stop; k++) {
+          if (!(await oneMove(p.t))) break;
+          if (k < p.n - 1) await sleep(PAUSE_MS / 2);
+        }
+        return;
+      case 'BEEP': await playSound(SOUNDS.beep, p.n); return;
+      // Stop ends the whole program here, like pressing Stop on the robot:
+      // in the bump rule it means "after a bump, stop" instead of carrying on.
+      case 'STOP': run.stop = true; run.finished = true; return;
+      case 'SOUND': await playSound(SOUNDS[p.snd] || SOUNDS.happy, p.n); return;
+      // A tune plays without changing the lights.
+      case 'MUSIC':
+        for (const k of p.notes || []) {
+          if (run.stop) return;
+          await sleep(playNotes([[NOTE[k], 0.32]], 'triangle', 0.2));
+        }
+        return;
+      case 'LOOK': showPicture(PICTURES[p.pic] || PICTURES.heart); await sleep(500); return;
+      case 'DRAW': showPicture(p.draw || BLANK); await sleep(500); return;
+      // Waiting leaves the display alone: a picture may be showing.
+      case 'WAIT': await sleep(p.n * 1000); return;
+      case 'CLAP': case 'SHADOW': {
+        animateLeds(FRAMES[p.t]);
+        const heard = await waitSensor(p.t, (p.limit || 30) * 1000);
+        restoreLeds();
+        if (!heard && !run.stop) await bug(tr('code.bug.timeout', { n: p.limit || 30 }));
+        return;
+      }
+      case 'IF': {
+        animateLeds(FRAMES[p.sensor]);
+        const heard = await waitSensor(p.sensor, (p.limit || 4) * 1000);
+        restoreLeds();
+        if (run.stop) return;
+        const q = heard ? p.yes : p.no;
+        const el = programEl.querySelector('.cpiece[data-row="main"][data-i="' + run.at + '"]');
+        const wrap = el && el.parentElement.classList.contains('code-if') ? el.parentElement : null;
+        if (wrap) wrap.querySelectorAll('.code-if-side').forEach((s) => s.classList.toggle('picked', s.classList.contains(heard ? 'yes' : 'no')));
+        say(tr(heard ? 'code.yes' : 'code.no'));
+        if (q) await doPiece(q);
+        return;
+      }
+      default:
+    }
+  }
+
+  async function start(stepping) {
+    if (run) return;
+    const list = prog();
+    if (!list.length) { hmm(); return; }
+    bubble = null;
+    resetRobot();
+    clearMarks();
+    run = { stop: false, stepping, gate: null, moves: 0, bumping: false, at: -1 };
+    if (!state.view) screen.classList.add('code-peek');
+    renderButtons();
+    const items = [...plan(list)];
+    for (let k = 0; k < items.length && !run.stop; k++) {
+      const it = items[k];
+      if (run.stepping && k > 0) {
+        await new Promise((res) => { run.gate = res; });
+        run.gate = null;
+        if (run.stop) break;
+      }
+      run.at = it.i;
+      mark(it.i, 'main', it.loop);
+      if (it.bug === 'end') { await bug(tr('code.bug.end')); break; }
+      if (!it.mark) {
+        say(pieceName(it.p));
+        await doPiece(it.p);
+        if (MOVES.includes(it.p.t) && !run.stop) dots.push({ x: robot.x, y: robot.y });
+      } else {
+        // A new round of a loop starts with its pieces lit again.
+        if (it.p.t === 'LOOP') {
+          const band = programEl.querySelector('.code-band[data-at="' + it.i + '"]');
+          if (band) band.querySelectorAll('.cpiece.done, .code-if-side.picked').forEach((el) => el.classList.remove('done', 'picked'));
+        }
+        await sleep(250);
+      }
+      if (!run.stop || run.finished) markDone(it.i, 'main');
+      await sleep(PAUSE_MS);
+    }
+    const stopped = run.stop && !run.finished;
+    const resetAfter = run.resetAfter;
+    mark(null);
+    stopListening();
+    run = null;
+    renderButtons();
+    // The lights keep the last picture, like on the robot.
+    if (!stopped) sfx.goal();
+    if (resetAfter) startOver();
+    if (!state.view) setTimeout(() => { if (!run) screen.classList.remove('code-peek'); }, 1500);
+  }
+
+  function stop() {
+    if (!run) return;
+    run.stop = true;
+    if (run.gate) run.gate();
+    if (run.wake) run.wake();
+    stopListening();
+  }
+
+  $('#code-go').addEventListener('click', () => {
+    if (run && !run.stepping) { stop(); return; }
+    if (run && run.stepping) { run.stepping = false; renderButtons(); if (run.gate) run.gate(); return; }
+    sfx.tap();
+    start(false);
+  });
+  $('#code-step').addEventListener('click', () => {
+    if (run && run.gate) { run.gate(); return; }
+    if (run) return;
+    start(true);
+  });
+  // As in Adventures and Dice Quest: Start over puts Roversa back and empties
+  // the algorithm; Clear only empties the algorithm. (Go always starts from
+  // the start square, so there is no separate "back to start".)
+  function emptyAlgorithm() {
+    state.programs[state.level] = [];
+    if (state.level >= 4) { state.bump = null; target = 'main'; }
+    save();
+    renderAll();
+  }
+  function startOver() {
+    resetRobot();
+    clearMarks();
+    emptyAlgorithm();
+  }
+  $('#code-reset').addEventListener('click', () => {
+    if (run && run.stepping) { run.resetAfter = true; stop(); return; }
+    if (run) return;
+    sfx.remove();
+    startOver();
+  });
+  $('#code-clear').addEventListener('click', () => {
+    if (run) return;
+    sfx.remove();
+    clearMarks();
+    emptyAlgorithm();
+  });
+  $('#code-eye').addEventListener('click', () => {
+    state.view = !state.view;
+    save();
+    sfx.tap();
+    renderAll();
+  });
+  document.querySelectorAll('[data-code-level]').forEach((b) => b.addEventListener('click', () => {
+    if (run) return;
+    state.level = Number(b.dataset.codeLevel);
+    target = 'main';
+    save();
+    sfx.tap();
+    resetRobot();
+    renderAll();
+    say(tr('code.level', { n: state.level }));
+  }));
+
+  // The Roversa Robot screen's button picture: a Loop puzzle piece.
+  const menuIcon = $('#menu-code');
+  if (menuIcon) menuIcon.innerHTML = pieceSvg({ t: 'LOOP', n: 3 });
+
+  document.addEventListener('roversa:screen', (e) => {
+    if (e.detail === 'code') { resetRobot(); renderAll(); } else { stop(); sensorsOff(); if (popClose) popClose(true); }
+  });
+  I18N.onChange(() => { if (screen.classList.contains('active')) renderAll(); });
+  // A link to #roversa-code can open this screen before this file has loaded.
+  if (screen.classList.contains('active')) { resetRobot(); renderAll(); }
+
+  // For tests.
+  globalThis.RoversaCode = { plan, moveTotal, loopEnd, insideLoop, newPiece, upgrade, state, robot };
+})();
