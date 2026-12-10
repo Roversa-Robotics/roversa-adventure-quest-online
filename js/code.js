@@ -1,10 +1,11 @@
 // Roversa Code: a mode for programming with counts, loops, waits, sounds,
-// pictures, tunes and sensors, in three levels (issue #138, design v2).
+// pictures, tunes and sensors, in four levels (issues #138 and #142).
 // This is a web-only prototype: Roversa drives on the screen, sounds play
 // through the device's speaker, pictures show on an on-screen copy of the
 // robot's 5x5 lights, and on-screen buttons stand in for the clap and shadow
-// sensors (the microphone can listen for claps too). Roversa bumps when it
-// tries to drive off the board or into a block.
+// sensors (the microphone can listen for claps too). The map grows as Roversa
+// drives past its edges, unless it has walls; Roversa bumps into walls and
+// obstacles.
 (function () {
   'use strict';
 
@@ -22,22 +23,25 @@
   const MAX_MOVES = 100; // moves in one run
   const MAX_PIECES = 64; // puzzle pieces in a program (the robot's 64 slots)
   const ALMOST = 10; // "Almost full" shows with this many moves left
-  const WAIT_GIVE_UP = 30000; // a wait gives up after 30 seconds
-  const CHOICE_MS = 4000; // a yes/no choice listens this long
   const MOVE_MS = 380;
   const TURN_MS = 300;
   const PAUSE_MS = 160;
 
   // ---------- The puzzle pieces ----------
 
+  const LEVELS = [1, 2, 3, 4];
   const LEVEL_PIECES = {
     1: ['F', 'B', 'L', 'R', 'BEEP'],
     2: ['LOOP', 'END', 'WAIT', 'SOUND', 'LOOK'],
-    3: ['CLAP', 'SHADOW', 'BUMP', 'IF', 'MUSIC', 'DRAW'],
+    3: ['CLAP', 'SHADOW', 'MUSIC', 'DRAW'],
+    4: ['BUMP', 'IF'],
   };
-  const piecesFor = (lv) => [].concat(...[1, 2, 3].filter((n) => n <= lv).map((n) => LEVEL_PIECES[n]));
+  // Beep is one of the sounds once Play a sound comes in (Level 2).
+  const piecesFor = (lv) => [].concat(...LEVELS.filter((n) => n <= lv).map((n) => LEVEL_PIECES[n]))
+    .filter((t) => !(t === 'BEEP' && lv >= 2));
+  const levelOf = (t) => Number(Object.keys(LEVEL_PIECES).find((n) => LEVEL_PIECES[n].includes(t)));
   const MOVES = ['F', 'B', 'L', 'R'];
-  // Pieces that can go in a yes/no choice or the bump rule: one simple action each.
+  // Pieces that can go in the bump rule: one simple action each.
   const SIMPLE = ['F', 'B', 'L', 'R', 'BEEP', 'SOUND', 'LOOK', 'DRAW', 'MUSIC', 'WAIT'];
 
   const TEAL = ['#1f9d8a', '#0b5449'];
@@ -51,14 +55,48 @@
     WAIT: TEAL, CLAP: TEAL, SHADOW: TEAL, BUMP: TEAL, IF: TEAL,
   });
 
-  // The robot's 5x5 pictures. '#' is a light that is on.
+  // Each piece's setting that shows as a number in its dot, and its slider:
+  // the values it can take and the one it starts with.
+  const NINE = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const SETTINGS = {
+    F: { key: 'n', values: NINE, start: 1 },
+    B: { key: 'n', values: NINE, start: 1 },
+    L: { key: 'n', values: NINE, start: 1 },
+    R: { key: 'n', values: NINE, start: 1 },
+    BEEP: { key: 'n', values: NINE, start: 1 },
+    SOUND: { key: 'n', values: NINE, start: 1 },
+    LOOP: { key: 'n', values: [2, 3, 4, 5, 6, 7, 8, 9], start: 2 },
+    WAIT: { key: 'n', values: NINE, start: 1 },
+    // Sensors give up after this many seconds (at most 30, as on the robot).
+    CLAP: { key: 'limit', values: [5, 10, 15, 20, 25, 30], start: 30 },
+    SHADOW: { key: 'limit', values: [5, 10, 15, 20, 25, 30], start: 30 },
+    // A yes/no choice listens this many seconds.
+    IF: { key: 'limit', values: [2, 3, 4, 5, 6, 7, 8, 9], start: 4 },
+  };
+
+  // The robot's 5x5 pictures. '#' is a light that is on. Some come in pairs
+  // that make an animation in a loop, like the two hearts for a heartbeat.
   const PICTURES = {
     heart: ['.#.#.', '#####', '#####', '.###.', '..#..'],
+    heartSmall: ['.....', '.#.#.', '.###.', '..#..', '.....'],
     smile: ['.....', '.#.#.', '.....', '#...#', '.###.'],
+    wink: ['.....', '##.#.', '.....', '#...#', '.###.'],
+    wow: ['.#.#.', '.....', '.###.', '#...#', '.###.'],
     star: ['..#..', '.###.', '#####', '.###.', '.#.#.'],
-    arrow: ['..#..', '.###.', '#.#.#', '..#..', '..#..'],
-    ghost: ['.###.', '#.#.#', '#####', '#####', '#.#.#'],
+    sparkle: ['.....', '..#..', '.###.', '..#..', '.....'],
+    up: ['..#..', '.###.', '#.#.#', '..#..', '..#..'],
+    right: ['..#..', '...#.', '#####', '...#.', '..#..'],
+    down: ['..#..', '..#..', '#.#.#', '.###.', '..#..'],
+    left: ['..#..', '.#...', '#####', '.#...', '..#..'],
+    checkA: ['#.#.#', '.#.#.', '#.#.#', '.#.#.', '#.#.#'],
+    checkB: ['.#.#.', '#.#.#', '.#.#.', '#.#.#', '.#.#.'],
+    walkA: ['..#..', '.###.', '..#..', '.#.#.', '#...#'],
+    walkB: ['..#..', '.###.', '..#..', '..#..', '.##..'],
+    duck: ['.##..', '###..', '.####', '.###.', '.....'],
     flower: ['.#.#.', '#####', '.###.', '..#..', '.##..'],
+    house: ['..#..', '.###.', '#####', '.#.#.', '.###.'],
+    ghost: ['.###.', '#.#.#', '#####', '#####', '#.#.#'],
+    note: ['..##.', '..#.#', '..#..', '###..', '###..'],
   };
   const PICTURE_IDS = Object.keys(PICTURES);
   const BLANK = ['.....', '.....', '.....', '.....', '.....'];
@@ -70,10 +108,22 @@
     SHADOW: [SUN, SUN.map((row, y) => [...row].map((c, x) => (x + y <= 2 ? '.' : c)).join('')), ['.....', '.....', '.....', '.....', '....#']],
     BUMP: [['....#', '....#', '##..#', '##..#', '....#'], ['....#', '....#', '.##.#', '.##.#', '....#'], ['....#', '....#', '..###', '..###', '....#']],
   };
+  const DIGITS = {
+    1: ['..#..', '.##..', '..#..', '..#..', '.###.'],
+    2: ['.###.', '....#', '..##.', '.#...', '#####'],
+    3: ['####.', '....#', '..##.', '....#', '####.'],
+    4: ['..##.', '.#.#.', '#..#.', '#####', '...#.'],
+    5: ['#####', '#....', '####.', '....#', '####.'],
+    6: ['..##.', '.#...', '####.', '#...#', '.###.'],
+    7: ['#####', '....#', '...#.', '..#..', '.#...'],
+    8: ['.###.', '#...#', '.###.', '#...#', '.###.'],
+    9: ['.###.', '#...#', '.####', '....#', '.##..'],
+  };
 
   // Sounds: emoji stand in for 8-bit icons for now (as in the mockups).
   const NOTE = [523, 587, 659, 698, 784, 880, 988, 1047]; // C D E F G A B C
   const SOUNDS = {
+    beep: { icon: '\u{1F514}', notes: [[880, 0.3]], type: 'square', vol: 0.09 },
     party: { icon: '\u{1F389}', notes: [[523, 0.07], [659, 0.07], [784, 0.07], [1047, 0.07], [1319, 0.18]], type: 'square' },
     siren: { icon: '\u{1F6A8}', notes: [[700, 0.18], [950, 0.18], [700, 0.18], [950, 0.18]], type: 'sawtooth', vol: 0.05 },
     dog: { icon: '\u{1F436}', notes: [[420, 0.06], [260, 0.12], [0, 0.1], [420, 0.06], [260, 0.14]], type: 'square' },
@@ -94,48 +144,50 @@
   // Pictures on the pieces.
   const spk = '<polygon points="29,18 35,18 44,9 44,39 35,30 29,30"/>';
   const wave = (x, h) => '<path d="M' + x + ',' + (24 - h) + ' Q' + (x + h * 0.6) + ',24 ' + x + ',' + (24 + h) + '" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>';
-  const grid = (p) => p.map((r, y) => [...r].map((c, x) => '<rect x="' + (31 + x * 6) + '" y="' + (9 + y * 6) + '" width="4.8" height="4.8" rx="1"' + (c === '#' ? '' : ' opacity="0.3"') + '/>').join('')).join('');
+  const grid = (p) => p.map((r, y) => [...r].map((c, x) => '<rect x="' + (31 + x * 6) + '" y="' + (8 + y * 6) + '" width="4.8" height="4.8" rx="1"' + (c === '#' ? '' : ' opacity="0.3"') + '/>').join('')).join('');
   const ICONS = {
     BEEP: spk + wave(50, 6),
     SOUND: spk + wave(50, 6) + wave(56, 11),
     MUSIC: '<ellipse cx="35" cy="37" rx="6" ry="4.6"/><ellipse cx="55" cy="33" rx="6" ry="4.6"/><rect x="39" y="11" width="3.4" height="26"/><rect x="59" y="7" width="3.4" height="26"/><polygon points="39,11 62.4,6 62.4,12 39,17"/>',
     LOOP: '<path d="M55.4,18 A12,12 0 1 1 45,12" fill="none" stroke="currentColor" stroke-width="7"/><polygon points="55,12 43,3 43,21"/>',
     END: '<path d="M57,8 V27 H40" fill="none" stroke="currentColor" stroke-width="7"/><polygon points="26,27 40,15 40,39"/>',
-    WAIT: '<circle cx="45" cy="25" r="15" fill="none" stroke="currentColor" stroke-width="4.5"/><path d="M45,25 V15 M45,25 H53" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
+    WAIT: '<circle cx="45" cy="23" r="14" fill="none" stroke="currentColor" stroke-width="4.5"/><path d="M45,23 V14 M45,23 H52" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>',
     IF: '<path d="M45,46 V27 L33,13 M45,27 L57,13" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="round"/><polygon points="27,7 38,9 31,18"/><polygon points="63,7 52,9 59,18"/>',
-    CLAP: '<path d="M44.2,3 C41,3 39.5,6 39,10 L37.5,22 C35.5,24.5 33.5,28 32.5,32 L30.5,40.5 L44.2,40.5 Z"/><path d="M45.8,3 C49,3 50.5,6 51,10 L52.5,22 C54.5,24.5 56.5,28 57.5,32 L59.5,40.5 L45.8,40.5 Z"/><rect x="29" y="40" width="15.5" height="6" rx="2"/><rect x="45.5" y="40" width="15.5" height="6" rx="2"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="31" y1="9" x2="26" y2="6"/><line x1="30" y1="17" x2="25" y2="17"/><line x1="59" y1="9" x2="64" y2="6"/><line x1="60" y1="17" x2="65" y2="17"/></g>',
-    SHADOW: '<defs><clipPath id="HALFID"><polygon points="70,0 70,50 20,50"/></clipPath></defs><g clip-path="url(#HALFID)"><g stroke="currentColor" stroke-width="3.6" stroke-linecap="round"><line x1="57.0" y1="24.0" x2="63.0" y2="24.0"/><line x1="53.5" y1="32.5" x2="57.7" y2="36.7"/><line x1="45.0" y1="36.0" x2="45.0" y2="42.0"/><line x1="36.5" y1="32.5" x2="32.3" y2="36.7"/><line x1="33.0" y1="24.0" x2="27.0" y2="24.0"/><line x1="36.5" y1="15.5" x2="32.3" y2="11.3"/><line x1="45.0" y1="12.0" x2="45.0" y2="6.0"/><line x1="53.5" y1="15.5" x2="57.7" y2="11.3"/></g><circle cx="45" cy="24" r="8.5"/></g><line x1="64" y1="5" x2="26" y2="43" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>',
+    CLAP: '<path d="M44.2,3 C41,3 39.5,6 39,10 L37.5,22 C35.5,24.5 33.5,28 32.5,32 L30.5,40.5 L44.2,40.5 Z"/><path d="M45.8,3 C49,3 50.5,6 51,10 L52.5,22 C54.5,24.5 56.5,28 57.5,32 L59.5,40.5 L45.8,40.5 Z"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="31" y1="9" x2="26" y2="6"/><line x1="30" y1="17" x2="25" y2="17"/><line x1="59" y1="9" x2="64" y2="6"/><line x1="60" y1="17" x2="65" y2="17"/></g>',
+    SHADOW: '<defs><clipPath id="HALFID"><polygon points="70,0 70,50 20,50"/></clipPath></defs><g clip-path="url(#HALFID)"><g stroke="currentColor" stroke-width="3.6" stroke-linecap="round"><line x1="57.0" y1="22.0" x2="63.0" y2="22.0"/><line x1="53.5" y1="30.5" x2="57.7" y2="34.7"/><line x1="45.0" y1="34.0" x2="45.0" y2="40.0"/><line x1="36.5" y1="30.5" x2="32.3" y2="34.7"/><line x1="33.0" y1="22.0" x2="27.0" y2="22.0"/><line x1="36.5" y1="13.5" x2="32.3" y2="9.3"/><line x1="45.0" y1="10.0" x2="45.0" y2="4.0"/><line x1="53.5" y1="13.5" x2="57.7" y2="9.3"/></g><circle cx="45" cy="22" r="8.5"/></g><line x1="64" y1="3" x2="26" y2="41" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>',
     BUMP: '<rect x="28" y="15" width="18" height="18" rx="2.5"/><rect x="50" y="5" width="5" height="38" rx="2"/><g stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><line x1="44" y1="11" x2="40" y2="4"/><line x1="44" y1="37" x2="40" y2="44"/><line x1="36" y1="10" x2="33" y2="6"/><line x1="36" y1="38" x2="33" y2="42"/></g>',
-    DRAW: grid(['#...#', '.#.#.', '..#..', '.#.#.', '#...#']) + '<path d="M56,44 L64,36 L67,39 L59,47 L55,48 Z" stroke="currentColor"/>',
   };
 
   let uid = 0;
-  // A puzzle piece picture. p is { t, n, pic, snd, sensor, draw }.
-  function pieceSvg(p) {
+  // A puzzle piece picture. p is a piece, like { t: 'F', n: 3 }. In the tray
+  // (tray: true) moves and sounds show no number.
+  function pieceSvg(p, tray) {
     const t = p.t;
     const id = 'cp' + (++uid);
     const [color, dark] = COLORS[t];
     let icon;
     if (t === 'LOOK') icon = grid(PICTURES[p.pic] || PICTURES.heart);
-    else if (t === 'DRAW' && p.draw) icon = grid(p.draw);
+    else if (t === 'DRAW') icon = grid(p.draw || BLANK);
     else icon = ICONS[t] || G.iconMarkup(t, id);
     icon = icon.split('HALFID').join(id + 'h');
     // A number in the dot under the picture, like a count written on a paper piece.
-    const num = (MOVES.includes(t) && p.n > 1) || t === 'LOOP' || t === 'WAIT' ? p.n : null;
+    const set = SETTINGS[t];
+    let num = set ? p[set.key] : null;
+    if (num != null && tray && (MOVES.includes(t) || t === 'BEEP' || t === 'SOUND')) num = null;
     if (num != null) icon = icon.replace(G.DOT, '');
     let badge = '';
     if (num != null) {
       badge = '<circle cx="45" cy="53.3" r="8.6" fill="' + G.ICON_COLOR + '" stroke="' + dark + '" stroke-width="1.6"/>' +
-        '<text x="45" y="58" text-anchor="middle" font-family="Open Sans, sans-serif" font-weight="800" font-size="13.5" fill="' + dark + '" stroke="none">' + num + '</text>';
+        '<text x="45" y="' + (num > 9 ? 57.4 : 58) + '" text-anchor="middle" font-family="Open Sans, sans-serif" font-weight="800" font-size="' + (num > 9 ? 10.5 : 13.5) + '" fill="' + dark + '" stroke="none">' + num + '</text>';
     }
     // A yes/no choice shows the sensor it listens to, small, in the corner.
     let corner = '';
     if (t === 'IF') {
-      corner = '<g fill="' + G.ICON_COLOR + '" stroke="' + dark + '" stroke-width="3" paint-order="stroke" transform="translate(41,36) scale(0.4)">' +
+      corner = '<g fill="' + G.ICON_COLOR + '" stroke="' + dark + '" stroke-width="3" paint-order="stroke" transform="translate(52,34) scale(0.36)">' +
         ICONS[p.sensor === 'SHADOW' ? 'SHADOW' : 'CLAP'].split('HALFID').join(id + 'c') + '</g>';
     }
     if (t === 'SOUND') {
-      corner = '<text x="62" y="58" font-size="15" text-anchor="middle">' + SOUNDS[p.snd || 'party'].icon + '</text>';
+      corner = '<text x="63" y="60" font-size="14" text-anchor="middle">' + SOUNDS[p.snd || 'party'].icon + '</text>';
     }
     return '<svg viewBox="0 0 77 64" aria-hidden="true">' +
       '<path d="' + G.PIECE_SHAPE + '" fill="' + color + '" stroke="' + dark + '" stroke-width="2.5" stroke-linejoin="round"/>' +
@@ -148,48 +200,68 @@
   // A fresh piece with its settings.
   function newPiece(t) {
     const p = { t };
-    if (MOVES.includes(t)) p.n = 1;
-    if (t === 'LOOP') p.n = 2;
-    if (t === 'WAIT') p.n = 1;
+    if (SETTINGS[t]) p[SETTINGS[t].key] = SETTINGS[t].start;
     if (t === 'SOUND') p.snd = 'party';
     if (t === 'LOOK') p.pic = 'heart';
-    if (t === 'DRAW') p.draw = PICTURES.smile.slice();
+    if (t === 'DRAW') p.draw = BLANK.slice();
     if (t === 'MUSIC') p.notes = [0, 2, 4, 7];
-    if (t === 'IF') { p.sensor = 'CLAP'; p.yes = { t: 'F', n: 1 }; p.no = { t: 'BEEP' }; }
+    if (t === 'IF') { p.sensor = 'CLAP'; p.yes = { t: 'F', n: 1 }; p.no = { t: 'SOUND', snd: 'beep', n: 1 }; }
     return p;
   }
 
   // Spoken name, like "Forward, 3 times".
   function pieceName(p) {
     const name = tr('code.p.' + p.t);
-    if (MOVES.includes(p.t) || p.t === 'LOOP') return p.n > 1 || p.t === 'LOOP' ? tr('code.times', { name, n: p.n }) : name;
+    if (MOVES.includes(p.t) || p.t === 'LOOP' || p.t === 'BEEP') return p.n > 1 || p.t === 'LOOP' ? tr('code.times', { name, n: p.n }) : name;
     if (p.t === 'WAIT') return tr('code.secs', { name, n: p.n });
-    if (p.t === 'SOUND') return name + ': ' + tr('code.snd.' + p.snd);
+    if (p.t === 'SOUND') return (p.n > 1 ? tr('code.times', { name, n: p.n }) : name) + ': ' + tr('code.snd.' + p.snd);
     if (p.t === 'LOOK') return name + ': ' + tr('code.pic.' + p.pic);
+    if (p.t === 'CLAP' || p.t === 'SHADOW') return name + ', ' + tr('code.upTo', { n: p.limit || 30 });
     if (p.t === 'IF') return tr('code.ifSays', { sensor: tr('code.p.' + p.sensor), yes: p.yes ? pieceName(p.yes) : tr('code.nothing'), no: p.no ? pieceName(p.no) : tr('code.nothing') });
     return name;
   }
 
   // ---------- Saved state ----------
+  // What is saved carries a version number, so a later version of the game
+  // can upgrade older saves (and, one day, saved and shared programs).
 
   const KEY = 'roversa-code';
+  const VERSION = 2;
+  const MAP_SIZES = { small: [5, 5], medium: [7, 5], large: [9, 7] };
+  const newMap = () => ({ size: 'medium', walls: false, ground: 'grass', obstacles: {} });
   const state = {
+    v: VERSION,
     level: 1,
     view: true,
-    programs: { 1: [], 2: [], 3: [] },
-    bump: null, // Level 3: the "When Roversa bumps" rule, a list of pieces, or null
-    blocks: [], // squares with a block on the board, "x,y"
+    programs: { 1: [], 2: [], 3: [], 4: [] },
+    bump: null, // Level 4: the "When Roversa bumps" rule, a list of pieces, or null
+    map: newMap(),
+    brush: 'rock', // the obstacle a tap on the map puts down
   };
+  // Upgrades a save from an older version of Roversa Code.
+  function upgrade(saved) {
+    if (!saved || typeof saved !== 'object') return null;
+    if (!saved.v) {
+      // Version 1 (PR #141): three levels and a list of rocks.
+      const map = newMap();
+      (saved.blocks || []).forEach((k) => { map.obstacles[k] = 'rock'; });
+      saved = Object.assign({}, saved, { v: 2, map });
+      delete saved.blocks;
+      saved.programs = Object.assign({ 4: [] }, saved.programs);
+    }
+    return saved.v === VERSION ? saved : null;
+  }
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    const saved = upgrade(JSON.parse(localStorage.getItem(KEY) || 'null'));
     if (saved) Object.assign(state, saved);
-  } catch (e) { /* storage blocked */ }
+  } catch (e) { /* storage blocked or unreadable */ }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage blocked */ }
   }
   const prog = () => state.programs[state.level];
   let target = 'main'; // the row new pieces go into: 'main' or 'bump'
   const rowList = (row) => (row === 'bump' ? state.bump : prog());
+  const bumpOn = () => state.level >= 4 && Boolean(state.bump);
 
   // ---------- Program checks ----------
 
@@ -233,51 +305,149 @@
     return total;
   }
 
-  // ---------- Board ----------
-  // The Build anything board: grass with grid lines, the route Roversa drove
-  // as a dashed line with a dot where each piece ended. It has edges and
-  // blocks here, so Roversa can bump into something.
+  // ---------- The map ----------
+  // The Build anything look: a grid, the start pad, and the route Roversa
+  // drove as a dashed line with a dot where each piece ended. Without walls
+  // the map grows as Roversa drives past its edges: the view zooms out to
+  // keep the whole route in sight. With walls, Roversa bumps into the edges.
 
-  const COLS = 7, ROWS = 5;
-  const START = { x: 3, y: 2, dir: 0 };
+  const GROUNDS = {
+    grass: { fill: '#3d8b3d', line: 'rgba(0, 0, 0, 0.2)', route: 'rgba(255, 255, 255, 0.85)' },
+    sand: { fill: '#d8bf7e', line: 'rgba(90, 60, 20, 0.25)', route: 'rgba(80, 50, 20, 0.75)' },
+    floor: { fill: '#8d93ad', line: 'rgba(255, 255, 255, 0.35)', route: 'rgba(255, 255, 255, 0.9)' },
+    snow: { fill: '#e3edf5', line: 'rgba(60, 90, 130, 0.25)', route: 'rgba(40, 60, 110, 0.7)' },
+  };
+  const GROUND_IDS = Object.keys(GROUNDS);
+
+  // Obstacles, drawn on a 16-pixel tile and scaled up for the pixel look.
+  function tile(draw) {
+    const c = document.createElement('canvas');
+    c.width = 16;
+    c.height = 16;
+    draw(c.getContext('2d'));
+    return c;
+  }
+  const rect = (g, color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
+  const OBSTACLES = {
+    rock: tile((g) => {
+      rect(g, 'rgba(0,0,0,0.25)', 3, 13, 11, 2);
+      rect(g, '#3c3f47', 3, 4, 10, 9); rect(g, '#3c3f47', 2, 6, 12, 6); rect(g, '#3c3f47', 5, 3, 6, 1);
+      rect(g, '#8d929e', 4, 5, 8, 7); rect(g, '#8d929e', 3, 7, 10, 4);
+      rect(g, '#6b707c', 7, 9, 6, 3); rect(g, '#c3c7cf', 5, 5, 3, 2);
+    }),
+    crate: tile((g) => {
+      rect(g, 'rgba(0,0,0,0.25)', 3, 14, 12, 1);
+      rect(g, '#5a3510', 2, 2, 12, 12);
+      [3, 7, 11].forEach((y) => { rect(g, '#d39a52', 3, y, 10, 2); rect(g, '#a8682a', 3, y + 2, 10, 1); });
+      rect(g, '#5a3510', 3, 6, 10, 1); rect(g, '#5a3510', 3, 10, 10, 1);
+    }),
+    cone: tile((g) => {
+      rect(g, '#3a3a3e', 2, 13, 12, 2);
+      rect(g, '#f56a00', 7, 2, 2, 2); rect(g, '#f56a00', 6, 4, 4, 2);
+      rect(g, '#ffffff', 6, 6, 4, 2); rect(g, '#f56a00', 5, 8, 6, 2);
+      rect(g, '#ffffff', 5, 10, 6, 1); rect(g, '#f56a00', 4, 11, 8, 2);
+    }),
+    tree: tile((g) => {
+      rect(g, 'rgba(0,0,0,0.25)', 3, 14, 10, 1);
+      rect(g, '#6d4c2f', 7, 10, 2, 4);
+      rect(g, '#1b5e20', 3, 3, 10, 8); rect(g, '#1b5e20', 4, 2, 8, 10);
+      rect(g, '#2f7d32', 4, 3, 8, 7); rect(g, '#4caf50', 5, 4, 3, 2);
+    }),
+  };
+  const OBSTACLE_IDS = Object.keys(OBSTACLES);
+  const START_PAD = tile((g) => {
+    rect(g, '#7f7863', 1, 1, 14, 14);
+    rect(g, '#c9c2a8', 2, 2, 12, 11);
+    rect(g, '#a69e82', 2, 13, 12, 1);
+  });
+
   const T = SP.SIZE;
   const SCALE = 4;
   const S = T * SCALE;
   const board = $('#code-board');
   const bctx = board.getContext('2d');
-  board.width = COLS * S;
-  board.height = ROWS * S;
-  let startPad = null, rocks = {};
-  const robot = { x: START.x, y: START.y, dir: START.dir, rx: START.x, ry: START.y, ang: 0, bump: 0, sprite: null };
+  const mapSize = () => MAP_SIZES[state.map.size] || MAP_SIZES.medium;
+  const startOf = () => { const [w, h] = mapSize(); return { x: Math.floor((w - 1) / 2), y: Math.floor((h - 1) / 2) }; };
+  let START = startOf();
+  const robot = { x: START.x, y: START.y, dir: 0, rx: START.x, ry: START.y, ang: 0, bump: 0, sprite: null };
   let route = [{ x: START.x, y: START.y }];
   let dots = [];
   let bubble = null; // '?' over Roversa after a bug
-  const hasBlock = (x, y) => state.blocks.includes(x + ',' + y);
+  let cam = null;
+  let view = null; // the board's transform, for taps
+  const obstacleAt = (x, y) => state.map.obstacles[x + ',' + y];
+  const inMap = (x, y) => { const [w, h] = mapSize(); return x >= 0 && y >= 0 && x < w && y < h; };
 
-  SP.ready.then(() => {
-    robot.sprite = SP.robot();
-    startPad = SP.startPad(7);
-  });
+  function sizeBoard() {
+    const [w, h] = mapSize();
+    board.width = w * S;
+    board.height = h * S;
+    START = startOf();
+    cam = null;
+  }
+  sizeBoard();
+
+  SP.ready.then(() => { robot.sprite = SP.robot(); });
+
+  // The part of the floor to show: the map, plus the route when it goes past
+  // the map's edges.
+  function camTarget() {
+    const [w, h] = mapSize();
+    let x0 = 0, y0 = 0, x1 = w, y1 = h;
+    if (!state.map.walls) {
+      route.concat([{ x: robot.rx, y: robot.ry }]).forEach((p) => {
+        x0 = Math.min(x0, p.x - 0.5);
+        y0 = Math.min(y0, p.y - 0.5);
+        x1 = Math.max(x1, p.x + 1.5);
+        y1 = Math.max(y1, p.y + 1.5);
+      });
+    }
+    const span = Math.max(x1 - x0, ((y1 - y0) * board.width) / board.height);
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, span };
+  }
 
   function drawBoard(now) {
     requestAnimationFrame(drawBoard);
     if (!screen.classList.contains('active') || !robot.sprite) return;
     const g = bctx;
+    const W = board.width, H = board.height;
+    const ground = GROUNDS[state.map.ground] || GROUNDS.grass;
+    const to = camTarget();
+    if (!cam) cam = Object.assign({}, to);
+    cam.x += (to.x - cam.x) * 0.08;
+    cam.y += (to.y - cam.y) * 0.08;
+    cam.span += (to.span - cam.span) * 0.08;
+    const k = W / cam.span / S;
+    const ox = W / 2 - cam.x * S * k, oy = H / 2 - cam.y * S * k;
+    view = { k, ox, oy };
     g.imageSmoothingEnabled = false;
-    g.fillStyle = '#3d8b3d';
-    g.fillRect(0, 0, board.width, board.height);
-    g.fillStyle = 'rgba(0, 0, 0, 0.2)';
-    for (let x = 1; x < COLS; x++) g.fillRect(x * S - 1, 0, 2, board.height);
-    for (let y = 1; y < ROWS; y++) g.fillRect(0, y * S - 1, board.width, 2);
-    g.drawImage(startPad, START.x * S, START.y * S, S, S);
-    state.blocks.forEach((k) => {
-      const [x, y] = k.split(',').map(Number);
-      if (!rocks[k]) rocks[k] = SP.rock(x * 7 + y * 13 + 3);
-      g.drawImage(rocks[k], x * S, y * S, S, S);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = ground.fill;
+    g.fillRect(0, 0, W, H);
+    g.setTransform(k, 0, 0, k, ox, oy);
+    // Grid lines over the part in view.
+    const left = Math.floor(-ox / k / S) - 1, right = Math.ceil((W - ox) / k / S) + 1;
+    const top = Math.floor(-oy / k / S) - 1, bottom = Math.ceil((H - oy) / k / S) + 1;
+    const line = Math.max(2, 1.5 / k);
+    g.fillStyle = ground.line;
+    for (let x = left; x <= right; x++) g.fillRect(x * S - line / 2, top * S, line, (bottom - top) * S);
+    for (let y = top; y <= bottom; y++) g.fillRect(left * S, y * S - line / 2, (right - left) * S, line);
+    // Walls: brick-red edges.
+    if (state.map.walls) {
+      const [w, h] = mapSize();
+      const t = S * 0.12;
+      g.fillStyle = '#a8432f';
+      g.fillRect(-t, -t, w * S + 2 * t, t); g.fillRect(-t, h * S, w * S + 2 * t, t);
+      g.fillRect(-t, 0, t, h * S); g.fillRect(w * S, 0, t, h * S);
+    }
+    g.drawImage(START_PAD, START.x * S, START.y * S, S, S);
+    Object.keys(state.map.obstacles).forEach((key) => {
+      const [x, y] = key.split(',').map(Number);
+      g.drawImage(OBSTACLES[state.map.obstacles[key]] || OBSTACLES.rock, x * S, y * S, S, S);
     });
     const c = (v) => (v + 0.5) * S;
     g.save();
-    g.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    g.strokeStyle = ground.route;
     g.lineWidth = S * 0.08;
     g.lineCap = 'round';
     g.lineJoin = 'round';
@@ -289,7 +459,7 @@
     g.restore();
     dots.forEach((p, i) => {
       const last = i === dots.length - 1;
-      g.fillStyle = last ? '#fbbd27' : '#ffffff';
+      g.fillStyle = last ? '#fbbd27' : ground.route;
       g.beginPath();
       g.arc(c(p.x), c(p.y), S * (last ? 0.12 : 0.09), 0, Math.PI * 2);
       g.fill();
@@ -312,19 +482,21 @@
       g.textBaseline = 'middle';
       g.fillText('?', bx, by + S * 0.02);
     }
+    g.setTransform(1, 0, 0, 1, 0, 0);
   }
   requestAnimationFrame(drawBoard);
 
-  // Tap a square to put a block there or take it away (not while running).
+  // Tap a square to put an obstacle there, or take one away (not while running).
   board.addEventListener('click', (e) => {
-    if (run) return;
-    const rect = board.getBoundingClientRect();
-    const x = Math.floor(((e.clientX - rect.left) / rect.width) * COLS);
-    const y = Math.floor(((e.clientY - rect.top) / rect.height) * ROWS);
-    if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return;
+    if (run || !view) return;
+    const r = board.getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * board.width, py = ((e.clientY - r.top) / r.height) * board.height;
+    const x = Math.floor((px - view.ox) / view.k / S), y = Math.floor((py - view.oy) / view.k / S);
+    if (state.map.walls && !inMap(x, y)) return;
     if ((x === START.x && y === START.y) || (x === robot.x && y === robot.y)) return;
-    const k = x + ',' + y;
-    state.blocks = hasBlock(x, y) ? state.blocks.filter((b) => b !== k) : state.blocks.concat([k]);
+    const key = x + ',' + y;
+    if (state.map.obstacles[key]) delete state.map.obstacles[key];
+    else state.map.obstacles[key] = state.level >= 3 ? state.brush : 'rock';
     save();
     sfx.tap();
   });
@@ -347,35 +519,32 @@
   }
 
   function resetRobot() {
-    Object.assign(robot, { x: START.x, y: START.y, dir: START.dir, rx: START.x, ry: START.y, ang: 0, bump: 0 });
+    Object.assign(robot, { x: START.x, y: START.y, dir: 0, rx: START.x, ry: START.y, ang: 0, bump: 0 });
     route = [{ x: START.x, y: START.y }];
     dots = [];
     bubble = null;
-    showLeds(SMILE);
+    showLeds(BLANK);
   }
 
-  // ---------- The robot's 5x5 lights ----------
+  // ---------- The robot's 5x5 lights (red only, like the micro:bit) ----------
 
   const ledsEl = $('#code-leds');
   ledsEl.innerHTML = Array(25).fill('<i></i>').join('');
-  const SMILE = PICTURES.smile;
   let ledAnim = null;
-  function showLeds(rows, color) {
-    if (ledAnim) { clearInterval(ledAnim); ledAnim = null; }
+  function paintLeds(rows) {
     const cells = ledsEl.children;
     rows.join('').split('').forEach((ch, i) => { cells[i].className = ch === '#' ? 'lit' : ''; });
-    ledsEl.style.setProperty('--lit', color || '#ff4a3a');
+  }
+  function showLeds(rows) {
+    if (ledAnim) { clearInterval(ledAnim); ledAnim = null; }
+    paintLeds(rows);
   }
   function animateLeds(frames) {
     let k = 0;
     showLeds(frames[0]);
-    ledAnim = setInterval(() => {
-      k = (k + 1) % frames.length;
-      const cells = ledsEl.children;
-      frames[k].join('').split('').forEach((ch, i) => { cells[i].className = ch === '#' ? 'lit' : ''; });
-    }, 380);
+    ledAnim = setInterval(() => { k = (k + 1) % frames.length; paintLeds(frames[k]); }, 380);
   }
-  showLeds(SMILE);
+  showLeds(BLANK);
 
   // ---------- Drawing the program ----------
 
@@ -389,7 +558,7 @@
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'piece cpiece';
-    el.innerHTML = pieceSvg(p);
+    el.innerHTML = pieceSvg(p, !row);
     el.setAttribute('aria-label', pieceName(p));
     if (row) { el.dataset.row = row; el.dataset.i = i; }
     return el;
@@ -430,9 +599,9 @@
       slot.className = 'code-slot';
       programEl.appendChild(slot);
     }
-    bumpBox.hidden = state.level < 3 || !state.bump;
+    bumpBox.hidden = !bumpOn();
     bumpEl.innerHTML = '';
-    if (state.bump) {
+    if (bumpOn()) {
       const head = pieceEl({ t: 'BUMP' }, 'bumphead', -1);
       head.classList.add('bump-head');
       bumpEl.appendChild(head);
@@ -443,7 +612,7 @@
         bumpEl.appendChild(slot);
       }
     }
-    programEl.classList.toggle('target', target === 'main' && Boolean(state.bump) && state.level >= 3);
+    programEl.classList.toggle('target', target === 'main' && bumpOn());
     bumpEl.classList.toggle('target', target === 'bump');
     // "Almost full" only near the limit; there is no move counter.
     const left = MAX_MOVES - moveTotal(list);
@@ -456,7 +625,7 @@
     piecesFor(state.level).forEach((t) => {
       const el = pieceEl(newPiece(t));
       el.dataset.add = t;
-      el.classList.add('lv' + Object.keys(LEVEL_PIECES).find((n) => LEVEL_PIECES[n].includes(t)));
+      el.classList.add('lv' + levelOf(t));
       poolEl.appendChild(el);
     });
   }
@@ -467,27 +636,34 @@
     step: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l11 7-11 7z" fill="currentColor"/><rect x="17" y="5" width="3.5" height="14" fill="currentColor"/></svg>',
     reset: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12a6.5 6.5 0 1 0 2-4.7" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><path d="M3.5 3.5v5.5h5.5z" fill="currentColor"/></svg>',
     clear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+    eraser: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 3.5l6 6-9.5 9.5H6l-3-3z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M8.5 9.5l6 6" stroke="currentColor" stroke-width="2.4"/><path d="M11 20h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
     eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>',
     eyeOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/><path d="M4 20L20 4" stroke="#ff3638" stroke-width="3" stroke-linecap="round"/></svg>',
     check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
     undo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6L4 11l5 5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 11H14a5.5 5.5 0 0 1 0 11h-2" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>',
+    map: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2.5 6 2.5 6-2.5v14.5l-6 2.5-6-2.5-6 2.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 3.5v14.5M15 6v14.5" stroke="currentColor" stroke-width="2"/></svg>',
   };
 
   function renderButtons() {
     const go = $('#code-go');
-    go.innerHTML = run && !run.stepping ? icon.stop : icon.go;
-    go.classList.toggle('red', Boolean(run && !run.stepping));
-    go.classList.toggle('green', !(run && !run.stepping));
-    go.setAttribute('aria-label', tr(run && !run.stepping ? 'code.stop' : 'code.go'));
+    const busy = Boolean(run && !run.stepping);
+    go.innerHTML = busy ? icon.stop : icon.go;
+    go.classList.toggle('red', busy);
+    go.classList.toggle('green', !busy);
+    go.setAttribute('aria-label', tr(busy ? 'code.stop' : 'code.go'));
     $('#code-step').innerHTML = icon.step;
     $('#code-step').setAttribute('aria-label', tr('code.step'));
     $('#code-reset').innerHTML = icon.reset;
     $('#code-reset').setAttribute('aria-label', tr('code.reset'));
     $('#code-clear').innerHTML = icon.clear;
     $('#code-clear').setAttribute('aria-label', tr('code.clear'));
-    $('#code-reset').disabled = Boolean(run && !run.stepping);
+    $('#code-reset').disabled = busy;
     $('#code-clear').disabled = Boolean(run);
+    $('#code-map').innerHTML = icon.map;
+    $('#code-map').setAttribute('aria-label', tr('code.map'));
+    $('#code-map').setAttribute('title', tr('code.map'));
+    $('#code-map').disabled = Boolean(run);
     $('#code-eye').innerHTML = state.view ? icon.eye : icon.eyeOff;
     $('#code-eye').setAttribute('aria-pressed', String(state.view));
     document.querySelectorAll('[data-code-level]').forEach((b) => {
@@ -501,10 +677,10 @@
   }
 
   function renderAll() {
-    screen.classList.remove('code-l1', 'code-l2', 'code-l3');
+    screen.classList.remove('code-l1', 'code-l2', 'code-l3', 'code-l4');
     screen.classList.add('code-l' + state.level);
     screen.classList.toggle('code-noview', !state.view);
-    if (state.level < 3 && target === 'bump') target = 'main';
+    if (!bumpOn() && target === 'bump') target = 'main';
     renderProgram();
     renderPool();
     renderButtons();
@@ -512,11 +688,13 @@
 
   // ---------- Editing: tap, long press and drag ----------
 
-  // Speak, even when read-aloud is off (a long press asks for it).
+  // A long press reads a piece's name even with read aloud off; everything
+  // else is read only when read aloud is on.
   const speak = (text) => G.say(text, true);
+  const say = (text) => G.say(text);
   function hmm(text) {
     playNotes(HMM, 'triangle', 0.16);
-    if (text) G.say(text);
+    if (text) say(text);
   }
 
   function addPiece(t, at, row) {
@@ -544,12 +722,12 @@
     renderAll();
   }
 
-  let press = null; // the pointer on a piece: { el, x, y, timer, long, drag }
+  let press = null; // the pointer on a piece: { el, x, y, timer, long, drag, spots }
   function onDown(e) {
     const el = e.target.closest('.cpiece');
     if (!el || e.button > 0) return;
     e.preventDefault();
-    press = { el, x: e.clientX, y: e.clientY, long: false, drag: null, id: e.pointerId };
+    press = { el, x: e.clientX, y: e.clientY, long: false, drag: null };
     press.timer = setTimeout(() => {
       if (!press || press.drag) return;
       press.long = true;
@@ -566,6 +744,10 @@
     if (!press.drag && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10 && !press.long && !run) {
       clearTimeout(press.timer);
       if (press.el.classList.contains('bump-head')) return;
+      // Where every piece is now. Drop spots come from this snapshot, and the
+      // caret floats over the rows, so nothing moves while dragging (a loop
+      // that wrapped to a new line used to jump back and forth).
+      press.spots = snapshot();
       const ghost = press.el.cloneNode(true);
       ghost.classList.add('drag-ghost', 'code-ghost');
       ghost.style.width = press.el.offsetWidth + 'px';
@@ -577,7 +759,7 @@
     if (press.drag) {
       press.drag.style.left = e.clientX + 'px';
       press.drag.style.top = e.clientY + 'px';
-      showCaret(dropSpot(e));
+      showCaret(dropSpot(e, press.spots));
     }
   }
   function endPress() {
@@ -598,7 +780,7 @@
     press = null;
     if (!p || p.long) return;
     const el = p.el;
-    if (p.drag) { drop(el, dropSpot(e)); return; }
+    if (p.drag) { drop(el, dropSpot(e, p.spots)); return; }
     if (run) return;
     if (el.dataset.add) { addPiece(el.dataset.add); return; }
     if (el.dataset.row === 'bumphead') { target = 'bump'; sfx.tap(); renderProgram(); openPopup('bumphead', -1); return; }
@@ -607,7 +789,7 @@
   [programEl, bumpEl, poolEl].forEach((el) => el.addEventListener('pointerdown', onDown));
   // Tap an empty part of a row to send new pieces there.
   [[programEl, 'main'], [bumpEl, 'bump']].forEach(([el, row]) => el.addEventListener('click', (e) => {
-    if (e.target.closest('.cpiece') || run || state.level < 3) return;
+    if (e.target.closest('.cpiece') || run || !bumpOn()) return;
     target = row;
     renderProgram();
   }));
@@ -622,32 +804,48 @@
     else if (el.dataset.row) openPopup(el.dataset.row, Number(el.dataset.i));
   }));
 
-  // Where a dragged piece would land: { row, at } or null (outside the rows).
-  function dropSpot(e) {
+  function snapshot() {
+    const rows = [];
     for (const [el, row] of [[programEl, 'main'], [bumpEl, 'bump']]) {
       if (row === 'bump' && bumpBox.hidden) continue;
-      const r = el.getBoundingClientRect();
-      if (e.clientX < r.left - 10 || e.clientX > r.right + 10 || e.clientY < r.top - 14 || e.clientY > r.bottom + 14) continue;
-      const pieces = [...el.querySelectorAll('.cpiece[data-row="' + row + '"]')];
+      rows.push({
+        row,
+        box: el.getBoundingClientRect(),
+        pieces: [...el.querySelectorAll('.cpiece[data-row="' + row + '"]')].map((p) => p.getBoundingClientRect()),
+      });
+    }
+    return rows;
+  }
+  // Where a dragged piece would land: { row, at, x, y, h } or null (outside the rows).
+  function dropSpot(e, rows) {
+    for (const { row, box, pieces } of rows || []) {
+      if (e.clientX < box.left - 10 || e.clientX > box.right + 10 || e.clientY < box.top - 14 || e.clientY > box.bottom + 14) continue;
       let at = pieces.length;
       for (let k = 0; k < pieces.length; k++) {
-        const pr = pieces[k].getBoundingClientRect();
+        const pr = pieces[k];
         if (e.clientY < pr.top) { at = k; break; }
         if (e.clientY <= pr.bottom && e.clientX < pr.left + pr.width / 2) { at = k; break; }
       }
-      return { row, at, el: pieces[at] || null, box: el };
+      const ref = pieces[at];
+      const last = pieces[pieces.length - 1];
+      const spot = { row, at };
+      if (ref) Object.assign(spot, { x: ref.left + ref.width * 0.1, y: ref.top, h: ref.height });
+      else if (last) Object.assign(spot, { x: last.right - last.width * 0.05, y: last.top, h: last.height });
+      else Object.assign(spot, { x: box.left + 14, y: box.top + 8, h: box.height - 16 });
+      return spot;
     }
     return null;
   }
-  let caret = null;
+  const caret = document.createElement('span');
+  caret.className = 'code-caret';
+  caret.hidden = true;
+  document.body.appendChild(caret);
   function showCaret(spot) {
-    if (caret) { caret.remove(); caret = null; }
+    caret.hidden = !spot;
     if (!spot) return;
-    caret = document.createElement('span');
-    caret.className = 'caret code-caret';
-    const ref = spot.el ? (spot.el.parentElement.classList.contains('code-if') ? spot.el.parentElement : spot.el) : null;
-    if (ref) ref.parentElement.insertBefore(caret, ref);
-    else spot.box.appendChild(caret);
+    caret.style.left = spot.x - 3 + 'px';
+    caret.style.top = spot.y + 'px';
+    caret.style.height = spot.h + 'px';
   }
   function drop(el, spot) {
     if (el.dataset.add) { if (spot) addPiece(el.dataset.add, spot.at, spot.row); return; }
@@ -668,9 +866,9 @@
   }
 
   // ---------- Set-up pop-ups ----------
-  // Tap a piece in the program to set it up. Sliders, clocks, pictures and
-  // bells, never a keyboard. At Level 1 the heading isn't shown; it is read
-  // aloud instead.
+  // Tap a piece in the program to set it up. Sliders, pictures and bells,
+  // never a keyboard. At Level 1 the heading isn't shown; it is read aloud
+  // instead (with read aloud on).
 
   const pop = $('#code-pop');
   const popBox = $('#code-pop-box');
@@ -680,110 +878,137 @@
     const p = list ? list[i] : { t: 'BUMP' };
     const draft = JSON.parse(JSON.stringify(p));
     const heading = popupHeading(p.t);
-    let html = '<h3 class="code-pop-h">' + heading + '</h3>' +
-      '<div class="code-pop-piece">' + '<span class="piece cpiece big"></span>' + '</div>' +
+    popBox.innerHTML = '<h3 class="code-pop-h">' + heading + '</h3>' +
+      '<div class="code-pop-piece"><span class="piece cpiece big"></span></div>' +
       '<div class="code-pop-body"></div>' +
       '<div class="code-pop-acts">' +
       '<button class="btn gray code-pop-del" type="button" aria-label="' + tr('code.remove') + '">' + icon.clear + '</button>' +
       '<button class="btn green code-pop-ok" type="button" aria-label="' + tr('code.done') + '">' + icon.check + '</button></div>';
-    popBox.innerHTML = html;
     const preview = popBox.querySelector('.code-pop-piece .piece');
     const body = popBox.querySelector('.code-pop-body');
     const refresh = () => { preview.innerHTML = pieceSvg(draft); };
-    refresh();
-    fillPopup(body, draft, refresh);
-    pop.hidden = false;
-    // At Level 1 the heading isn't shown, so it is read aloud (with read-aloud on).
-    G.say(state.level === 1 ? heading + ' ' + pieceName(draft) : heading);
-    const close = (keep) => {
-      pop.hidden = true;
-      popClose = null;
-      stopListening();
-      if (keep === 'del') {
-        if (row === 'bumphead') { state.bump = null; target = 'main'; } else list.splice(i, 1);
-        sfx.remove();
-      } else if (keep && list) {
-        // Counts are checked against the 100-move limit as they change.
-        delete draft._fits;
-        list[i] = draft;
-      }
-      save();
-      renderAll();
-    };
-    popClose = close;
-    popBox.querySelector('.code-pop-del').addEventListener('click', () => close('del'));
-    popBox.querySelector('.code-pop-ok').addEventListener('click', () => { sfx.tap(); close(true); });
     // Whether a new value fits under the 100-move limit.
-    draft._fits = (q) => {
+    const fits = (q) => {
       if (row !== 'main') return true;
       const test = list.slice();
       test[i] = q;
       return moveTotal(test) <= MAX_MOVES;
     };
+    refresh();
+    fillPopup(body, draft, refresh, fits);
+    pop.hidden = false;
+    say(state.level === 1 ? heading + ' ' + pieceName(draft) : heading);
+    popClose = (keep) => {
+      pop.hidden = true;
+      popClose = null;
+      if (keep === 'del') {
+        if (row === 'bumphead') { state.bump = null; target = 'main'; } else list.splice(i, 1);
+        sfx.remove();
+      } else if (keep && list) list[i] = draft;
+      save();
+      renderAll();
+    };
+    popBox.querySelector('.code-pop-del').addEventListener('click', () => popClose('del'));
+    popBox.querySelector('.code-pop-ok').addEventListener('click', () => { sfx.tap(); popClose(true); });
   }
   pop.addEventListener('click', (e) => { if (e.target === pop && popClose) popClose(true); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && popClose) popClose(true); });
 
   function popupHeading(t) {
-    if (MOVES.includes(t) || t === 'LOOP') return tr('code.howMany');
+    if (MOVES.includes(t) || t === 'LOOP' || t === 'BEEP') return tr('code.howMany');
     if (t === 'WAIT') return tr('code.howLong');
     if (t === 'LOOK') return tr('code.whichPic');
     if (t === 'SOUND') return tr('code.whichSound');
     if (t === 'MUSIC') return tr('code.makeTune');
     if (t === 'DRAW') return tr('code.drawPic');
     if (t === 'IF') return tr('code.ifTitle');
+    if (t === 'CLAP' || t === 'SHADOW') return tr('code.giveUp');
     return tr('code.p.' + t);
   }
 
-  function fillPopup(body, d, refresh) {
+  // A slider with big − and + buttons, and dots (or seconds) that match it.
+  function slider(box, d, fits, refresh, label) {
+    const set = SETTINGS[d.t];
+    const vals = set.values;
+    const wrap = document.createElement('div');
+    wrap.className = 'code-slider-wrap';
+    if (label) wrap.innerHTML = '<p class="code-pop-sub">' + label + '</p>';
+    wrap.insertAdjacentHTML('beforeend', '<div class="code-slider">' +
+      '<button class="btn code-pm" type="button" data-d="-1" aria-label="' + tr('code.less') + '">−</button>' +
+      '<input type="range" min="0" max="' + (vals.length - 1) + '" step="1" aria-label="' + (label || popupHeading(d.t)) + '">' +
+      '<button class="btn code-pm" type="button" data-d="1" aria-label="' + tr('code.more') + '">+</button></div>' +
+      '<div class="code-dots" aria-hidden="true"></div>');
+    box.appendChild(wrap);
+    wrap.style.setProperty('--pc', COLORS[d.t][0]);
+    const range = wrap.querySelector('input');
+    const dotsEl = wrap.querySelector('.code-dots');
+    const seconds = set.key === 'limit' || d.t === 'WAIT';
+    const show = () => {
+      const k = vals.indexOf(d[set.key]);
+      range.value = k;
+      range.style.setProperty('--fill', (k / (vals.length - 1)) * 100 + '%');
+      dotsEl.innerHTML = seconds ? '<b>' + tr('code.nSecs', { n: d[set.key] }) + '</b>' : '<i></i>'.repeat(d[set.key]);
+      refresh();
+    };
+    const pick = (k) => {
+      k = Math.max(0, Math.min(vals.length - 1, k));
+      const q = Object.assign({}, d, { [set.key]: vals[k] });
+      if (vals[k] > d[set.key] && !fits(q)) { hmm(tr('code.bug.moves')); show(); return; }
+      d[set.key] = vals[k];
+      show();
+    };
+    range.addEventListener('input', () => { pick(Number(range.value)); sfx.tap(); });
+    range.addEventListener('change', () => say(String(d[set.key])));
+    wrap.querySelectorAll('.code-pm').forEach((b) => b.addEventListener('click', () => {
+      pick(vals.indexOf(d[set.key]) + Number(b.dataset.d)); sfx.tap(); say(String(d[set.key]));
+    }));
+    show();
+  }
+
+  function fillPopup(body, d, refresh, fits) {
     const t = d.t;
-    if (MOVES.includes(t) || t === 'LOOP') {
-      const min = t === 'LOOP' ? 2 : 1;
-      body.innerHTML = '<div class="code-slider">' +
-        '<button class="btn code-pm" type="button" data-d="-1" aria-label="' + tr('code.less') + '">−</button>' +
-        '<input type="range" min="' + min + '" max="9" step="1" value="' + d.n + '" aria-label="' + tr('code.howMany') + '">' +
-        '<button class="btn code-pm" type="button" data-d="1" aria-label="' + tr('code.more') + '">+</button></div>' +
-        '<div class="code-dots" aria-hidden="true"></div>';
-      const range = body.querySelector('input');
-      body.style.setProperty('--pc', COLORS[t][0]);
-      const dotsEl = body.querySelector('.code-dots');
-      const set = (n) => {
-        n = Math.max(min, Math.min(9, n));
-        const q = Object.assign({}, d, { n });
-        if (n > d.n && !d._fits(q)) { hmm(tr('code.bug.moves')); range.value = d.n; return; }
-        d.n = n;
-        range.value = n;
-        range.style.setProperty('--fill', ((n - min) / (9 - min)) * 100 + '%');
-        dotsEl.innerHTML = '<i></i>'.repeat(n);
-        refresh();
-      };
-      range.addEventListener('input', () => { set(Number(range.value)); sfx.tap(); });
-      range.addEventListener('change', () => speak(String(d.n)));
-      body.querySelectorAll('.code-pm').forEach((b) => b.addEventListener('click', () => {
-        set(d.n + Number(b.dataset.d)); sfx.tap(); speak(String(d.n));
-      }));
-      set(d.n);
-    } else if (t === 'WAIT') {
-      body.innerHTML = '<div class="code-choices clocks">' + [1, 2, 3, 4, 5].map((n) =>
-        '<button class="code-opt clock" type="button" data-n="' + n + '" aria-label="' + tr('code.secs', { name: '', n }).replace(/^,\s*/, '') + '">' + svgClock() + '<b>' + n + '</b></button>').join('') + '</div>';
-      const sync = () => body.querySelectorAll('.clock').forEach((b) => b.classList.toggle('on', Number(b.dataset.n) <= d.n));
-      body.querySelectorAll('.clock').forEach((b) => b.addEventListener('click', () => { d.n = Number(b.dataset.n); sync(); refresh(); sfx.tap(); speak(String(d.n)); }));
-      sync();
-    } else if (t === 'LOOK') {
-      body.innerHTML = '<div class="code-choices">' + PICTURE_IDS.map((id) =>
-        '<button class="code-opt pic" type="button" data-id="' + id + '" aria-label="' + tr('code.pic.' + id) + '">' + ledGrid(PICTURES[id]) + '</button>').join('') + '</div>';
-      const sync = () => body.querySelectorAll('.pic').forEach((b) => b.classList.toggle('on', b.dataset.id === d.pic));
-      body.querySelectorAll('.pic').forEach((b) => b.addEventListener('click', () => { d.pic = b.dataset.id; sync(); refresh(); sfx.tap(); speak(tr('code.pic.' + d.pic)); }));
-      sync();
-    } else if (t === 'SOUND') {
-      body.innerHTML = '<div class="code-choices">' + SOUND_IDS.map((id) =>
-        '<button class="code-opt snd" type="button" data-id="' + id + '" aria-label="' + tr('code.snd.' + id) + '">' + SOUNDS[id].icon + '</button>').join('') + '</div>';
+    body.innerHTML = '';
+    if (t === 'SOUND') {
+      body.insertAdjacentHTML('beforeend', '<div class="code-choices">' + SOUND_IDS.map((id) =>
+        '<button class="code-opt snd" type="button" data-id="' + id + '" aria-label="' + tr('code.snd.' + id) + '">' + SOUNDS[id].icon + '</button>').join('') + '</div>');
       const sync = () => body.querySelectorAll('.snd').forEach((b) => b.classList.toggle('on', b.dataset.id === d.snd));
       body.querySelectorAll('.snd').forEach((b) => b.addEventListener('click', () => {
         d.snd = b.dataset.id; sync(); refresh();
         const s = SOUNDS[d.snd];
         playNotes(s.notes, s.type, s.vol);
       }));
+      sync();
+      slider(body, d, fits, refresh, tr('code.howMany'));
+    } else if (t === 'IF') {
+      // Which sensor, how long to listen, then one piece for "yes" and one for "no".
+      const opts = ['F', 'B', 'L', 'R', 'SOUND', 'LOOK'];
+      const pickRow = (k) => '<div class="code-if-pick" data-side="' + k + '"><em>' + tr('code.' + k) + '</em>' +
+        opts.map((t2) => '<button class="code-opt small" type="button" data-t="' + t2 + '" aria-label="' + tr('code.p.' + t2) + '">' + pieceSvg(newPiece(t2), true) + '</button>').join('') +
+        '<button class="code-opt small none" type="button" data-t="" aria-label="' + tr('code.nothing') + '"></button></div>';
+      body.insertAdjacentHTML('beforeend', '<div class="code-choices sensors">' + ['CLAP', 'SHADOW'].map((s) =>
+        '<button class="code-opt sensor" type="button" data-s="' + s + '" aria-label="' + tr('code.p.' + s) + '">' + pieceSvg({ t: s }) + '</button>').join('') + '</div>');
+      slider(body, d, fits, refresh, tr('code.listenFor'));
+      body.insertAdjacentHTML('beforeend', pickRow('yes') + pickRow('no'));
+      const sync = () => {
+        body.querySelectorAll('.sensor').forEach((b) => b.classList.toggle('on', b.dataset.s === d.sensor));
+        ['yes', 'no'].forEach((k) => body.querySelectorAll('[data-side="' + k + '"] .code-opt').forEach((b) =>
+          b.classList.toggle('on', (d[k] ? d[k].t : '') === b.dataset.t)));
+      };
+      body.querySelectorAll('.sensor').forEach((b) => b.addEventListener('click', () => { d.sensor = b.dataset.s; sync(); refresh(); sfx.tap(); say(tr('code.p.' + d.sensor)); }));
+      ['yes', 'no'].forEach((k) => body.querySelectorAll('[data-side="' + k + '"] .code-opt').forEach((b) => b.addEventListener('click', () => {
+        const q = b.dataset.t ? newPiece(b.dataset.t) : null;
+        if (!fits(Object.assign({}, d, { [k]: q }))) { hmm(tr('code.bug.moves')); return; }
+        d[k] = q; sync(); refresh(); sfx.tap();
+        say(tr('code.' + k) + ': ' + (q ? pieceName(q) : tr('code.nothing')));
+      })));
+      sync();
+    } else if (SETTINGS[t]) {
+      slider(body, d, fits, refresh);
+    } else if (t === 'LOOK') {
+      body.innerHTML = '<div class="code-choices pics">' + PICTURE_IDS.map((id) =>
+        '<button class="code-opt pic" type="button" data-id="' + id + '" aria-label="' + tr('code.pic.' + id) + '">' + ledGrid(PICTURES[id]) + '</button>').join('') + '</div>';
+      const sync = () => body.querySelectorAll('.pic').forEach((b) => b.classList.toggle('on', b.dataset.id === d.pic));
+      body.querySelectorAll('.pic').forEach((b) => b.addEventListener('click', () => { d.pic = b.dataset.id; sync(); refresh(); sfx.tap(); say(tr('code.pic.' + d.pic)); }));
       sync();
     } else if (t === 'MUSIC') {
       body.innerHTML = '<div class="code-bells">' + BELLS.map((c, k) =>
@@ -805,16 +1030,17 @@
       body.querySelector('.code-play').addEventListener('click', () => playNotes(d.notes.map((k) => [NOTE[k], 0.3]), 'triangle', 0.2));
       sync();
     } else if (t === 'DRAW') {
-      body.innerHTML = '<div class="code-draw">' + d.draw.join('').split('').map((c, k) =>
+      // Starts blank; the eraser turns every light off to start over.
+      body.innerHTML = '<div class="code-draw-wrap"><div class="code-draw">' + d.draw.join('').split('').map((c, k) =>
         '<button class="code-cell' + (c === '#' ? ' on' : '') + '" type="button" data-k="' + k + '" aria-label="' + tr('code.light', { x: (k % 5) + 1, y: Math.floor(k / 5) + 1 }) + '" aria-pressed="' + (c === '#') + '"></button>').join('') +
-        '</div><button class="btn gray code-wipe" type="button" aria-label="' + tr('code.wipe') + '">' + icon.reset + '</button>';
+        '</div><button class="btn gray code-wipe" type="button">' + icon.eraser + '<span class="code-wipe-word">' + tr('code.wipe') + '</span></button></div>';
       body.querySelectorAll('.code-cell').forEach((b) => b.addEventListener('click', () => {
         const k = Number(b.dataset.k), y = Math.floor(k / 5), x = k % 5;
-        const row = [...d.draw[y]];
-        row[x] = row[x] === '#' ? '.' : '#';
-        d.draw[y] = row.join('');
-        b.classList.toggle('on', row[x] === '#');
-        b.setAttribute('aria-pressed', String(row[x] === '#'));
+        const r = [...d.draw[y]];
+        r[x] = r[x] === '#' ? '.' : '#';
+        d.draw[y] = r.join('');
+        b.classList.toggle('on', r[x] === '#');
+        b.setAttribute('aria-pressed', String(r[x] === '#'));
         refresh();
         sfx.tap();
       }));
@@ -824,47 +1050,74 @@
         refresh();
         sfx.remove();
       });
-    } else if (t === 'IF') {
-      // Which sensor, then one piece for "yes" and one for "no".
-      const opts = ['F', 'B', 'L', 'R', 'BEEP', 'SOUND', 'LOOK'];
-      const row = (k) => '<div class="code-if-pick" data-side="' + k + '"><em>' + tr('code.' + k) + '</em>' +
-        opts.map((t2) => '<button class="code-opt small" type="button" data-t="' + t2 + '" aria-label="' + tr('code.p.' + t2) + '">' + pieceSvg(newPiece(t2)) + '</button>').join('') +
-        '<button class="code-opt small none" type="button" data-t="" aria-label="' + tr('code.nothing') + '"></button></div>';
-      body.innerHTML = '<div class="code-choices sensors">' + ['CLAP', 'SHADOW'].map((s) =>
-        '<button class="code-opt sensor" type="button" data-s="' + s + '" aria-label="' + tr('code.p.' + s) + '">' + pieceSvg({ t: s }) + '</button>').join('') + '</div>' +
-        row('yes') + row('no');
-      const sync = () => {
-        body.querySelectorAll('.sensor').forEach((b) => b.classList.toggle('on', b.dataset.s === d.sensor));
-        ['yes', 'no'].forEach((k) => body.querySelectorAll('[data-side="' + k + '"] .code-opt').forEach((b) =>
-          b.classList.toggle('on', (d[k] ? d[k].t : '') === b.dataset.t)));
-      };
-      body.querySelectorAll('.sensor').forEach((b) => b.addEventListener('click', () => { d.sensor = b.dataset.s; sync(); refresh(); sfx.tap(); speak(tr('code.p.' + d.sensor)); }));
-      ['yes', 'no'].forEach((k) => body.querySelectorAll('[data-side="' + k + '"] .code-opt').forEach((b) => b.addEventListener('click', () => {
-        const q = b.dataset.t ? newPiece(b.dataset.t) : null;
-        const test = Object.assign({}, d, { [k]: q });
-        if (!d._fits(test)) { hmm(tr('code.bug.moves')); return; }
-        d[k] = q; sync(); refresh(); sfx.tap();
-        speak(tr('code.' + k) + ': ' + (q ? pieceName(q) : tr('code.nothing')));
-      })));
-      sync();
-    } else {
-      body.innerHTML = '';
     }
-  }
-  function svgClock() {
-    return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M12 12V7.5M12 12h4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
   }
   function ledGrid(rows) {
     return '<span class="code-ledgrid">' + rows.join('').split('').map((c) => '<i class="' + (c === '#' ? 'lit' : '') + '"></i>').join('') + '</span>';
   }
+
+  // ---------- The map pop-up ----------
+  // Every level can clear the obstacles. From Level 3 the map can also change
+  // size, get walls, a new ground and other obstacles.
+
+  function mapPopup() {
+    if (run) return;
+    const full = state.level >= 3;
+    const swatch = (id) => '<span class="code-swatch" style="background:' + GROUNDS[id].fill + '"></span>';
+    const obst = (id) => '<canvas class="code-obst" width="16" height="16" data-o="' + id + '"></canvas>';
+    const sizeIcon = (id) => { const [w, h] = MAP_SIZES[id]; return '<span class="code-size" style="--w:' + w + ';--h:' + h + '"></span><b>' + w + '×' + h + '</b>'; };
+    const row = (cls, label, ids, inner, aria) => '<p class="code-pop-sub">' + label + '</p><div class="code-choices ' + cls + '">' +
+      ids.map((id) => '<button class="code-opt" type="button" data-v="' + id + '" aria-label="' + aria(id) + '">' + inner(id) + '</button>').join('') + '</div>';
+    popBox.innerHTML = '<h3 class="code-pop-h">' + tr('code.map') + '</h3>' +
+      (full
+        ? row('map-size', tr('code.mapSize'), Object.keys(MAP_SIZES), sizeIcon, (id) => tr('code.size.' + id)) +
+          row('map-walls', tr('code.edges'), ['open', 'walls'], (id) => '<span class="code-edge ' + id + '"></span>', (id) => tr('code.edge.' + id)) +
+          row('map-ground', tr('code.ground'), GROUND_IDS, swatch, (id) => tr('code.gr.' + id)) +
+          row('map-brush', tr('code.obstacle'), OBSTACLE_IDS, obst, (id) => tr('code.ob.' + id))
+        : '') +
+      '<div class="code-pop-acts">' +
+      '<button class="btn red code-map-clear" type="button">' + icon.eraser + '<span class="code-wipe-word">' + tr('code.clearMap') + '</span></button>' +
+      '<button class="btn green code-pop-ok" type="button" aria-label="' + tr('code.done') + '">' + icon.check + '</button></div>';
+    popBox.querySelectorAll('canvas.code-obst').forEach((c) => {
+      const g = c.getContext('2d');
+      g.fillStyle = (GROUNDS[state.map.ground] || GROUNDS.grass).fill;
+      g.fillRect(0, 0, 16, 16);
+      g.drawImage(OBSTACLES[c.dataset.o], 0, 0);
+    });
+    const sync = () => {
+      const on = { 'map-size': state.map.size, 'map-walls': state.map.walls ? 'walls' : 'open', 'map-ground': state.map.ground, 'map-brush': state.brush };
+      Object.keys(on).forEach((cls) => popBox.querySelectorAll('.' + cls + ' .code-opt').forEach((b) => b.classList.toggle('on', b.dataset.v === on[cls])));
+    };
+    const changed = (resize) => {
+      if (resize) { sizeBoard(); resetRobot(); }
+      save();
+      sfx.tap();
+      mapPopup();
+    };
+    popBox.querySelectorAll('.map-size .code-opt').forEach((b) => b.addEventListener('click', () => { state.map.size = b.dataset.v; changed(true); }));
+    popBox.querySelectorAll('.map-walls .code-opt').forEach((b) => b.addEventListener('click', () => { state.map.walls = b.dataset.v === 'walls'; changed(true); }));
+    popBox.querySelectorAll('.map-ground .code-opt').forEach((b) => b.addEventListener('click', () => { state.map.ground = b.dataset.v; changed(false); }));
+    popBox.querySelectorAll('.map-brush .code-opt').forEach((b) => b.addEventListener('click', () => { state.brush = b.dataset.v; save(); sync(); sfx.tap(); }));
+    popBox.querySelector('.code-map-clear').addEventListener('click', () => {
+      state.map.obstacles = {};
+      save();
+      sfx.remove();
+      say(tr('code.clearMap'));
+    });
+    popBox.querySelector('.code-pop-ok').addEventListener('click', () => { sfx.tap(); popClose(true); });
+    sync();
+    pop.hidden = false;
+    popClose = () => { pop.hidden = true; popClose = null; renderAll(); };
+  }
+  $('#code-map').addEventListener('click', () => { sfx.tap(); mapPopup(); });
 
   // ---------- Sensors on the screen ----------
   // On-screen buttons stand in for the robot's clap and shadow sensors. The
   // microphone can listen for real claps too, once the player turns it on.
 
   const sensorEl = $('#code-sensor');
-  let listening = null; // { kind, resolve, timer }
-  let mic = null; // { stream, analyser, buf, raf }
+  let listening = null; // { kind, done }
+  let mic = null;
 
   function waitSensor(kind, ms) {
     return new Promise((resolve) => {
@@ -880,7 +1133,7 @@
       listening = { kind, done, timer: setTimeout(() => done(false), ms) };
       const isClap = kind === 'CLAP';
       sensorEl.innerHTML = '<div class="code-sensor-box">' +
-        '<button class="btn code-sense" type="button">' + '<span class="piece big">' + pieceSvg({ t: kind }) + '</span>' +
+        '<button class="btn code-sense" type="button"><span class="piece big">' + pieceSvg({ t: kind }) + '</span>' +
         '<span class="code-sense-word">' + tr(isClap ? 'code.clapNow' : 'code.shadowNow') + '</span></button>' +
         '<div class="code-sense-side"><span class="code-timer"><i></i></span>' +
         (isClap && navigator.mediaDevices && navigator.mediaDevices.getUserMedia
@@ -892,7 +1145,7 @@
       sensorEl.querySelector('.code-sense').addEventListener('click', () => done(true));
       const micBtn = sensorEl.querySelector('.code-mic');
       if (micBtn) micBtn.addEventListener('click', () => toggleMic(micBtn));
-      G.say(tr(isClap ? 'code.clapNow' : 'code.shadowNow'));
+      say(tr(isClap ? 'code.clapNow' : 'code.shadowNow'));
     });
   }
   function stopListening() { if (listening) listening.done(false); }
@@ -907,11 +1160,10 @@
         const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } });
         const AC = window.AudioContext || window.webkitAudioContext;
         const ac = new AC();
-        const src = ac.createMediaStreamSource(stream);
         const analyser = ac.createAnalyser();
         analyser.fftSize = 1024;
-        src.connect(analyser);
-        mic = { stream, analyser, ac, buf: new Float32Array(analyser.fftSize), quiet: 0.02, last: 0 };
+        ac.createMediaStreamSource(stream).connect(analyser);
+        mic = { stream, analyser, buf: new Float32Array(analyser.fftSize), quiet: 0.02, last: 0 };
         const listen = () => {
           if (!mic) return;
           mic.analyser.getFloatTimeDomainData(mic.buf);
@@ -937,7 +1189,7 @@
 
   // ---------- Running a program ----------
 
-  let run = null; // { stop, stepping, gate, moves, bumping }
+  let run = null; // { stop, stepping, gate, moves, bumping, at }
   const sleep = (ms) => new Promise((res) => {
     const t = setTimeout(res, ms);
     if (run) run.wake = () => { clearTimeout(t); res(); };
@@ -985,11 +1237,14 @@
     const el = (row === 'bump' ? bumpEl : programEl).querySelector('.cpiece[data-row="' + row + '"][data-i="' + i + '"]');
     if (el) el.classList.add('done');
   }
+  function clearMarks() {
+    screen.querySelectorAll('.cpiece.done, .code-if-side.picked').forEach((el) => el.classList.remove('done', 'picked'));
+  }
 
   // A program problem: one signal, a curious "hmm" and a "?" (never a sad face).
   async function bug(text) {
     bubble = true;
-    showLeds(BUG_PIC, '#fbbd27');
+    showLeds(BUG_PIC);
     hmm(text);
     if (run) run.stop = true;
   }
@@ -1006,7 +1261,7 @@
     }
     const d = cmd === 'F' ? robot.dir : (robot.dir + 2) % 4;
     const nx = robot.x + E.DX[d], ny = robot.y + E.DY[d];
-    if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || hasBlock(nx, ny)) {
+    if ((state.map.walls && !inMap(nx, ny)) || obstacleAt(nx, ny)) {
       await bumped();
       return !run.stop;
     }
@@ -1017,15 +1272,16 @@
     return true;
   }
 
-  // Roversa bumps into the edge or a block: it stays put, and at Level 3 the
-  // "When Roversa bumps" rule runs, then the program carries on.
+  // Roversa bumps into a wall or an obstacle: it stays put, and at Level 4
+  // the "When Roversa bumps" rule runs, then the program carries on.
   async function bumped() {
     sfx.bump();
     await wiggle();
-    if (state.level < 3 || !state.bump || !state.bump.length || run.bumping) return;
+    if (!bumpOn() || !state.bump.length || run.bumping) return;
     run.bumping = true;
     animateLeds(FRAMES.BUMP);
     await sleep(700);
+    showLeds(BLANK);
     for (let k = 0; k < state.bump.length && !run.stop; k++) {
       mark(k, 'bump');
       await doPiece(state.bump[k]);
@@ -1034,8 +1290,11 @@
     }
     mark(null, 'bump');
     bumpEl.querySelectorAll('.cpiece.done').forEach((el) => el.classList.remove('done'));
-    showLeds(BLANK);
     run.bumping = false;
+  }
+
+  async function playSound(s, times) {
+    for (let k = 0; k < (times || 1) && !run.stop; k++) await sleep(playNotes(s.notes, s.type, s.vol) + 120);
   }
 
   async function doPiece(p) {
@@ -1046,62 +1305,47 @@
           if (k < p.n - 1) await sleep(PAUSE_MS / 2);
         }
         return;
-      case 'BEEP':
-        await sleep(playNotes([[880, 0.3]], 'square', 0.09));
-        return;
-      case 'SOUND': {
-        const s = SOUNDS[p.snd] || SOUNDS.party;
-        await sleep(playNotes(s.notes, s.type, s.vol) + 100);
-        return;
-      }
-      case 'MUSIC': {
+      case 'BEEP': await playSound(SOUNDS.beep, p.n); return;
+      case 'SOUND': await playSound(SOUNDS[p.snd] || SOUNDS.party, p.n); return;
+      // A tune plays without changing the lights.
+      case 'MUSIC':
         for (const k of p.notes || []) {
           if (run.stop) return;
-          showLeds(BLANK.map((row, y) => (y >= 4 - Math.floor(k / 2) ? '#####' : '.....')), BELLS[k]);
           await sleep(playNotes([[NOTE[k], 0.32]], 'triangle', 0.2));
         }
         return;
-      }
       case 'LOOK': showLeds(PICTURES[p.pic] || PICTURES.heart); await sleep(500); return;
-      case 'DRAW': showLeds(p.draw || BLANK, '#2c9be0'); await sleep(500); return;
-      case 'WAIT': {
+      case 'DRAW': showLeds(p.draw || BLANK); await sleep(500); return;
+      case 'WAIT':
         for (let s = p.n; s > 0 && !run.stop; s--) {
           showLeds(DIGITS[s]);
           await sleep(1000);
         }
         showLeds(BLANK);
         return;
-      }
       case 'CLAP': case 'SHADOW': {
         animateLeds(FRAMES[p.t]);
-        const heard = await waitSensor(p.t, WAIT_GIVE_UP);
+        const heard = await waitSensor(p.t, (p.limit || 30) * 1000);
         showLeds(BLANK);
-        if (!heard && !run.stop) await bug(tr('code.bug.timeout'));
+        if (!heard && !run.stop) await bug(tr('code.bug.timeout', { n: p.limit || 30 }));
         return;
       }
       case 'IF': {
         animateLeds(FRAMES[p.sensor]);
-        const heard = await waitSensor(p.sensor, CHOICE_MS);
+        const heard = await waitSensor(p.sensor, (p.limit || 4) * 1000);
         showLeds(BLANK);
         if (run.stop) return;
         const q = heard ? p.yes : p.no;
-        const side = programEl.querySelector('.cpiece[data-row="main"][data-i="' + run.at + '"]');
-        const wrap = side && side.parentElement.classList.contains('code-if') ? side.parentElement : null;
+        const el = programEl.querySelector('.cpiece[data-row="main"][data-i="' + run.at + '"]');
+        const wrap = el && el.parentElement.classList.contains('code-if') ? el.parentElement : null;
         if (wrap) wrap.querySelectorAll('.code-if-side').forEach((s) => s.classList.toggle('picked', s.classList.contains(heard ? 'yes' : 'no')));
-        G.say(tr(heard ? 'code.yes' : 'code.no'));
+        say(tr(heard ? 'code.yes' : 'code.no'));
         if (q) await doPiece(q);
         return;
       }
       default:
     }
   }
-  const DIGITS = {
-    1: ['..#..', '.##..', '..#..', '..#..', '.###.'],
-    2: ['.###.', '....#', '..##.', '.#...', '#####'],
-    3: ['####.', '....#', '..##.', '....#', '####.'],
-    4: ['..##.', '.#.#.', '#..#.', '#####', '...#.'],
-    5: ['#####', '#....', '####.', '....#', '####.'],
-  };
 
   async function start(stepping) {
     if (run) return;
@@ -1109,8 +1353,7 @@
     if (!list.length) { hmm(); return; }
     bubble = null;
     resetRobot();
-    dots = [];
-    document.querySelectorAll('#screen-code .cpiece.done, #screen-code .code-if-side.picked').forEach((el) => el.classList.remove('done', 'picked'));
+    clearMarks();
     run = { stop: false, stepping, gate: null, moves: 0, bumping: false, at: -1 };
     if (!state.view) screen.classList.add('code-peek');
     renderButtons();
@@ -1126,7 +1369,7 @@
       mark(it.i, 'main', it.loop);
       if (it.bug === 'end') { await bug(tr('code.bug.end')); break; }
       if (!it.mark) {
-        G.say(pieceName(it.p));
+        say(pieceName(it.p));
         await doPiece(it.p);
         if (MOVES.includes(it.p.t) && !run.stop) dots.push({ x: robot.x, y: robot.y });
       } else {
@@ -1148,10 +1391,7 @@
     renderButtons();
     // The lights keep the last picture, like on the robot.
     if (!stopped) sfx.goal();
-    if (resetAfter) {
-      resetRobot();
-      document.querySelectorAll('#screen-code .cpiece.done, #screen-code .code-if-side.picked').forEach((el) => el.classList.remove('done', 'picked'));
-    }
+    if (resetAfter) { resetRobot(); clearMarks(); }
     if (!state.view) setTimeout(() => { if (!run) screen.classList.remove('code-peek'); }, 1500);
   }
 
@@ -1179,13 +1419,13 @@
     if (run) return;
     sfx.tap();
     resetRobot();
-    document.querySelectorAll('#screen-code .cpiece.done, #screen-code .code-if-side.picked').forEach((el) => el.classList.remove('done', 'picked'));
+    clearMarks();
   });
   $('#code-clear').addEventListener('click', () => {
     if (run) return;
     sfx.remove();
     state.programs[state.level] = [];
-    if (state.level === 3) { state.bump = null; target = 'main'; }
+    if (state.level >= 4) { state.bump = null; target = 'main'; }
     save();
     resetRobot();
     renderAll();
@@ -1204,10 +1444,10 @@
     sfx.tap();
     resetRobot();
     renderAll();
-    speak(tr('code.level', { n: state.level }));
+    say(tr('code.level', { n: state.level }));
   }));
 
-  // The home-screen button's picture: a Loop puzzle piece.
+  // The Roversa Robot screen's button picture: a Loop puzzle piece.
   const menuIcon = $('#menu-code');
   if (menuIcon) menuIcon.innerHTML = pieceSvg({ t: 'LOOP', n: 3 });
 
@@ -1215,7 +1455,9 @@
     if (e.detail === 'code') { resetRobot(); renderAll(); } else { stop(); if (popClose) popClose(true); }
   });
   I18N.onChange(() => { if (screen.classList.contains('active')) renderAll(); });
+  // A link to #roversa-code can open this screen before this file has loaded.
+  if (screen.classList.contains('active')) { resetRobot(); renderAll(); }
 
-  // For tests (tools/check-code.js).
-  globalThis.RoversaCode = { plan, moveTotal, loopEnd, insideLoop, newPiece, state };
+  // For tests.
+  globalThis.RoversaCode = { plan, moveTotal, loopEnd, insideLoop, newPiece, upgrade, state };
 })();

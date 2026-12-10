@@ -765,7 +765,8 @@
     const now = document.querySelector('.screen.active');
     const id = now ? now.id.replace('screen-', '') : 'title';
     if (id === 'game') $('#btn-back').click();
-    else if (id === 'levels' || id === 'quest-setup' || id === 'robot' || id === 'code') show('title');
+    else if (id === 'levels' || id === 'quest-setup' || id === 'robot') show('title');
+    else if (id === 'code') show('robot');
   });
 
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
@@ -2527,10 +2528,8 @@
   function renderRobotSetup() {
     const kind = deviceKind();
     const box = $('#robot-connect');
-    const steps = $('#robot-steps');
     const on = !!ROBOT && ROBOT.connected;
     box.innerHTML = '';
-    steps.innerHTML = '';
     if (!ROBOT || !ROBOT.supported) {
       const p = document.createElement('p');
       p.className = 'robot-warn';
@@ -2569,17 +2568,18 @@
         box.appendChild(p);
       }
     }
-    if (ROBOT && ROBOT.supported && !on && !ROBOT.waiting) {
-      const keys = ['rsetup.step.on', 'rsetup.step.bt.' + (['android', 'mac', 'windows', 'chromebook', 'ios'].includes(kind) ? kind : 'other'), 'rsetup.step.pick', 'rsetup.step.locked'];
-      keys.forEach((k) => {
-        const li = document.createElement('li');
-        li.innerHTML = tr(k);
-        steps.appendChild(li);
-      });
-    }
-    steps.hidden = !steps.children.length;
-    $('#robot-steps-title').hidden = steps.hidden;
+    // The connection steps are in a help pop-up, opened by a link (a video
+    // tutorial can go there later).
+    $('#btn-robot-help').hidden = !(ROBOT && ROBOT.supported && !on && !ROBOT.waiting);
   }
+  $('#btn-robot-help').addEventListener('click', () => {
+    SND.tap();
+    const kind = deviceKind();
+    const keys = ['rsetup.step.on', 'rsetup.step.bt.' + (['android', 'mac', 'windows', 'chromebook', 'ios'].includes(kind) ? kind : 'other'), 'rsetup.step.pick', 'rsetup.step.locked'];
+    openModal('<h3>' + tr('rsetup.stepsTitle') + '</h3><ol class="robot-steps">' + keys.map((k) => '<li>' + tr(k) + '</li>').join('') + '</ol>' +
+      '<div class="choices"><button class="btn green" type="button" id="btn-help-ok">' + tr('rsetup.helpOk') + '</button></div>');
+    $('#btn-help-ok').addEventListener('click', () => { SND.tap(); closeModal(); });
+  });
 
   document.querySelectorAll('[data-robot-play]').forEach((b) => b.addEventListener('click', () => { SND.tap(); startRobot(b.dataset.robotPlay); }));
 

@@ -68,9 +68,6 @@
         <button class="btn big purple" data-go="robot">
           <canvas id="menu-robot" class="menu-icon" width="32" height="32" aria-hidden="true"></canvas> <span data-i18n="menu.robot">Roversa Robot</span>
         </button>
-        <button class="btn big code-menu" data-go="code">
-          <span id="menu-code" class="menu-icon" aria-hidden="true"></span> <span data-i18n="menu.code">Roversa Code</span>
-        </button>
       </div>
       <button id="btn-install" class="btn install-btn" type="button" hidden>
         <span class="btn-icon" aria-hidden="true">&#11015;</span> <span data-i18n="install.button">Install app</span>
@@ -154,8 +151,7 @@
       <p class="quest-tagline" data-i18n="rsetup.tagline">Program a real Roversa with puzzle pieces!</p>
       <p class="small" data-i18n="rsetup.intro">Connect your Roversa over Bluetooth. Your algorithm drives the real robot anywhere, even down a hallway, and Roversa on the screen draws the route as it goes.</p>
       <div id="robot-connect" class="robot-connect" aria-live="polite"></div>
-      <h4 id="robot-steps-title" data-i18n="rsetup.stepsTitle">How to connect</h4>
-      <ol id="robot-steps" class="robot-steps"></ol>
+      <p class="robot-help"><button id="btn-robot-help" class="link-btn" type="button" hidden><span aria-hidden="true">&#10067;</span> <span data-i18n="rsetup.stepsTitle">How to connect</span></button></p>
       <h3 data-i18n="rsetup.howPlay">How do you want to play?</h3>
       <div class="menu">
         <button class="btn big blue" type="button" data-robot-play="roll">
@@ -166,6 +162,10 @@
           <span class="btn-icon" aria-hidden="true">&#10010;</span> <span data-i18n="rplay.free">Build anything</span>
         </button>
         <p class="small play-desc" data-i18n="rsetup.freeDesc">Use as many Forward, Backward, Turn Left and Turn Right pieces as you like.</p>
+        <button class="btn big code-menu" type="button" data-go="code">
+          <span id="menu-code" class="menu-icon" aria-hidden="true"></span> <span data-i18n="menu.code">Roversa Code</span>
+        </button>
+        <p class="small play-desc" data-i18n="rsetup.codeDesc">Loops, sounds, pictures and sensors, in four levels. On the screen only for now.</p>
       </div>
     </div>
   </section>
@@ -174,11 +174,12 @@
        pictures and sensors (issue #138). Built by js/code.js. -->
   <section id="screen-code" class="screen code-l1">
     <header class="bar code-bar">
-      <button class="icon-btn" data-go="title" aria-label="Home" data-i18n-attr="aria-label:home">&#9664;</button>
+      <button class="icon-btn" data-go="robot" aria-label="Back" data-i18n-attr="aria-label:back">&#9664;</button>
       <div class="code-levels" role="group" aria-label="Level" data-i18n-attr="aria-label:code.levelGroup">
         <button class="icon-btn code-lv" type="button" data-code-level="1">1</button>
         <button class="icon-btn code-lv" type="button" data-code-level="2">2</button>
         <button class="icon-btn code-lv" type="button" data-code-level="3">3</button>
+        <button class="icon-btn code-lv" type="button" data-code-level="4">4</button>
       </div>
       <span class="code-spacer"></span>
       <button class="icon-btn" id="code-eye" type="button" aria-label="Robot view" title="Robot view" data-i18n-attr="aria-label:code.view; title:code.view"></button>
@@ -190,6 +191,7 @@
         <div class="board-frame code-frame">
           <canvas id="code-board" role="img" tabindex="0"></canvas>
           <div class="code-leds" id="code-leds" role="img"></div>
+          <button class="icon-btn code-map-btn" id="code-map" type="button"></button>
         </div>
       </div>
       <div class="code-controls">
