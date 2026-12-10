@@ -496,7 +496,7 @@
   }
   requestAnimationFrame(drawBoard);
 
-  // Tap a square to put an obstacle there, or take one away (not while running).
+  // Tap a square to put an obstacle there, switch it, or take it away (not while running).
   board.addEventListener('click', (e) => {
     if (run || !view) return;
     const r = board.getBoundingClientRect();
@@ -505,8 +505,18 @@
     if (state.map.walls && !inMap(x, y)) return;
     if ((x === START.x && y === START.y) || (x === robot.x && y === robot.y)) return;
     const key = x + ',' + y;
-    if (state.map.obstacles[key]) delete state.map.obstacles[key];
-    else state.map.obstacles[key] = brushFor();
+    // An empty square gets the chosen obstacle. Tapping an obstacle switches
+    // it to the ground's next one, and after the last one the square is empty again.
+    // The order starts at the chosen obstacle: chosen, the others, empty.
+    const all = groundOf().obstacles;
+    const at = all.indexOf(brushFor());
+    const order = all.slice(at).concat(all.slice(0, at), [null]);
+    const now = state.map.obstacles[key];
+    const next = now ? order[order.indexOf(now) + 1] : order[0];
+    if (next === undefined) state.map.obstacles[key] = order[0]; // from another ground
+    else if (next) state.map.obstacles[key] = next;
+    else delete state.map.obstacles[key];
+    if (next) say(tr('code.ob.' + state.map.obstacles[key]));
     save();
     sfx.tap();
   });

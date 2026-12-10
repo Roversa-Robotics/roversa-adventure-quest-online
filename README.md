@@ -58,7 +58,8 @@ Once installed (or after one visit), it also works offline.
   (bottom left of the map) clears the obstacles, and from Level 3 also sets the
   size (5×5 up to 15×13), walls (Roversa bumps into them), the ground (Build
   anything grass or one of the Adventures worlds) and which of that world's
-  obstacles a tap puts down. Only Show a picture and Draw a picture change the
+  obstacles a tap puts down. Tapping an obstacle switches it to the world's
+  next obstacle, and after the last one the square is empty again. Only Show a picture and Draw a picture change the
   lights; sensor prompts play over them and then go away. A run stops with a curious "hmm" and a **?** at 100 moves, or when
   a wait gives up. The eye button hides the map so the program gets the whole
   screen. Each level keeps its own program on the device; the saved data has a
