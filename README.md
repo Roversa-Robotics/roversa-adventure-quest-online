@@ -54,7 +54,7 @@ Once installed (or after one visit), it also works offline.
   show on a copy of Roversa's red 5x5 lights, sounds play on the device, and big
   buttons stand in for the clap and shadow sensors. From Level 3 the microphone
   button (bottom right of the map) listens for claps, and, where the browser
-  can recognize speech, for "dark" or "shadow" and "bump". The map grows as Roversa drives past its edges. The map button
+  can recognize speech, for "dark" or "shadow". The map grows as Roversa drives past its edges. The map button
   (bottom left of the map) clears the obstacles, and from Level 3 also sets the
   size (5×5 up to 15×13), walls (Roversa bumps into them), the ground (Build
   anything grass or one of the Adventures worlds) and which of that world's

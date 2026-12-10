@@ -1208,20 +1208,18 @@
   function stopListening() { if (listening) listening.done(false); }
 
   // The microphone hears claps, and where the browser can recognize speech,
-  // words too: "dark" or "shadow" for the shadow sensor, "bump" for a bump.
+  // words too: "dark" or "shadow" for the shadow sensor.
   const micSupported = () => Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   const speechSupported = () => Boolean(Speech);
   const WORDS = {
     CLAP: /\b(clap|claps|aplauso|aplaudir|palmada)/i,
     SHADOW: /\b(dark|darkness|shadow|oscur|sombra|noche)/i,
-    BUMP: /\b(bump|bumped|crash|choque|choca|chocar|golpe)/i,
   };
   // Whether the words did something.
   function heardWords(text) {
     if (!mic) return false;
     if (listening && WORDS[listening.kind].test(text)) { listening.done(true); return true; }
-    if (run && bumpOn() && WORDS.BUMP.test(text)) { run.voiceBump = true; return true; }
     return false;
   }
   function startSpeech() {
@@ -1348,16 +1346,7 @@
     if (run) run.stop = true;
   }
 
-  // A spoken "bump" works like Roversa bumping into something.
-  async function voiceBump() {
-    if (!run.voiceBump || run.bumping) return;
-    run.voiceBump = false;
-    await bumped();
-  }
-
   async function oneMove(cmd) {
-    await voiceBump();
-    if (run.stop) return false;
     if (run.moves >= MAX_MOVES) { await bug(tr('code.bug.moves')); return false; }
     run.moves++;
     if (cmd === 'L' || cmd === 'R') {
@@ -1468,8 +1457,6 @@
         run.gate = null;
         if (run.stop) break;
       }
-      await voiceBump();
-      if (run.stop) break;
       run.at = it.i;
       mark(it.i, 'main', it.loop);
       if (it.bug === 'end') { await bug(tr('code.bug.end')); break; }
