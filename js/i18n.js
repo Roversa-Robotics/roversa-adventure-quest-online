@@ -152,8 +152,8 @@
       'new.ok': 'Got it!',
       'new.again': 'Show the new puzzle piece again',
 
-      // Roversa Code (js/code.js)
-      'menu.code': 'Roversa Code Quest',
+      // Roversa Code Quest (js/code.js)
+      'menu.code': 'Code Quest',
       'code.levelGroup': 'Level',
       'code.level': 'Level {n}',
       'code.view': 'Robot view on or off',
@@ -565,8 +565,8 @@
       'new.ok': '¡Entendido!',
       'new.again': 'Ver otra vez la pieza nueva',
 
-      // Roversa Code (js/code.js)
-      'menu.code': 'Roversa Code Quest',
+      // Roversa Code Quest (js/code.js)
+      'menu.code': 'Code Quest',
       'code.levelGroup': 'Nivel',
       'code.level': 'Nivel {n}',
       'code.view': 'Mostrar u ocultar el robot',

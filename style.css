@@ -667,7 +667,7 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 .scoreboard.many .score.away .goal-icons { display: none; }
 .actions .labeled[hidden] { display: none; }
 
-/* ---------- Roversa Code (js/code.js) ----------
+/* ---------- Roversa Code Quest (js/code.js) ----------
    The Adventure Quest look (dark panels, chunky buttons, puzzle pieces, pixel
    map) with bigger pieces and icon-only buttons. Pieces get a little smaller
    at each level, as more of them share the screen. */

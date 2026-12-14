@@ -1,4 +1,4 @@
-// Roversa Code: a mode for programming with counts, loops, waits, sounds,
+// Roversa Code Quest: a mode for programming with counts, loops, waits, sounds,
 // pictures, tunes and sensors, in four levels (issues #138 and #142).
 // This is a web-only prototype: Roversa drives on the screen, sounds play
 // through the device's speaker, pictures show on an on-screen copy of the
@@ -233,7 +233,7 @@
   // What is saved carries a version number, so a later version of the game
   // can upgrade older saves (and, one day, saved and shared programs).
 
-  const KEY = 'roversa-code';
+  const KEY = 'roversa-code'; // the mode's old name; kept so saves carry over
   const VERSION = 2;
   const MAP_SIZES = { small: [5, 5], medium: [7, 5], large: [9, 7], xl: [11, 9], xxl: [13, 11], huge: [15, 13] };
   const newMap = () => ({ size: 'medium', walls: false, ground: 'grass', obstacles: {} });
@@ -246,7 +246,7 @@
     map: newMap(),
     brush: 'rock', // the obstacle a tap on the map puts down (one of the ground's)
   };
-  // Upgrades a save from an older version of Roversa Code.
+  // Upgrades a save from an older version of Code Quest (Roversa Code).
   function upgrade(saved) {
     if (!saved || typeof saved !== 'object') return null;
     if (!saved.v) {
@@ -1639,7 +1639,8 @@
     if (e.detail === 'code') { resetRobot(); renderAll(); } else { stop(); sensorsOff(); if (popClose) popClose(true); }
   });
   I18N.onChange(() => { if (screen.classList.contains('active')) renderAll(); });
-  // A link to #roversa-code can open this screen before this file has loaded.
+  // A link to #code-quest (or the old #roversa-code) can open this screen
+  // before this file has loaded.
   if (screen.classList.contains('active')) { resetRobot(); renderAll(); }
 
   // For tests.

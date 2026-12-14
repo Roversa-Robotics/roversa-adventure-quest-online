@@ -54,7 +54,7 @@
 
   root.RoversaAudio = {
     sfx,
-    play, // Roversa Code's sounds and tunes (js/code.js)
+    play, // Code Quest's sounds and tunes (js/code.js)
     isMuted: () => muted,
     setMuted(m) {
       muted = m;

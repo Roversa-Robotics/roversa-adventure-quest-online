@@ -40,7 +40,7 @@ Once installed (or after one visit), it also works offline.
   devices (see below). Each player's card on top is the color of their robot's
   flag and wheels, and a small tag with their costume sits next to their robot on
   the map, so players can tell the robots apart without relying on color.
-- **Roversa Code** (prototype, issues #138, #142 and #144), on the Roversa Robot
+- **Roversa Code Quest** ("Code Quest" for short; prototype, issues #138, #142 and #144), on the Roversa Robot
   screen below Build anything: building algorithms in four levels.
   - Level 1: Forward, Backward, Turn Left and Turn Right with a count of 1 to 9,
     and Beep.
@@ -347,7 +347,8 @@ the same). The game is one page, so on the real site and on PR previews (`*.page
 each screen gets its own address (`adventures`, `level-3`, `tutorial`,
 `dice-quest`, `dice-quest-play`, `dice-quest-devices`, `dice-quest-devices-play`,
 `roversa-robot`, `roversa-robot-roll-5`, `roversa-robot-build-anything`,
-`roversa-code`) and Cloudflare counts every screen change as a page view,
+`code-quest`, which was `roversa-code` before) and Cloudflare counts every
+screen change as a page view,
 listed by path (on the real site only). The browser's Back button works like
 the game's back and Home buttons. Refreshing or sharing one of those addresses
 reopens that screen through `404.html`, except a Dice Quest game in progress,

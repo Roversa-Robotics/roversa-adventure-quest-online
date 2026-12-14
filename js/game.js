@@ -746,7 +746,7 @@
     if (id === 'quest-setup') return 'dice-quest';
     if (id === 'net') return 'dice-quest-devices';
     if (id === 'robot') return 'roversa-robot';
-    if (id === 'code') return 'roversa-code';
+    if (id === 'code') return 'code-quest';
     if (id === 'game' && game.mode === 'robot') return game.robotPlay === 'roll' ? 'roversa-robot-roll-5' : 'roversa-robot-build-anything';
     if (id === 'game' && game.mode === 'level') {
       return game.level && game.level.stages ? 'tutorial' : 'level-' + (game.levelIndex + FIRST_NUM);
@@ -924,7 +924,7 @@
     return Boolean(current || waiting);
   }
 
-  // `force` speaks even with read-aloud off: Roversa Code reads a puzzle piece's
+  // `force` speaks even with read-aloud off: Code Quest reads a puzzle piece's
   // name on a long press.
   function say(text, force) {
     if ((!voiceOn && !force) || !('speechSynthesis' in window)) return;
@@ -4044,7 +4044,8 @@
     // A screen address that was reloaded or shared (see 404.html), like
     // #roversa-robot-roll-5 or #level-3: take the # off, so the address is
     // the screen's own again, then open it.
-    const screenLink = /^#([a-z0-9-]+)$/.exec(location.hash);
+    // roversa-code is Code Quest's old address, so old links still work.
+    const screenLink = /^#([a-z0-9-]+)$/.exec(location.hash.replace(/^#roversa-code$/, '#code-quest'));
     if (screenLink && SITE_BASE) {
       try { history.replaceState(null, '', SITE_BASE + screenLink[1] + location.search); } catch (e) { /* sandboxed */ }
     }
@@ -4059,11 +4060,11 @@
     else if (hash.has('roversa-robot-roll-5')) startRobot('roll');
     else if (hash.has('roversa-robot-build-anything')) startRobot('free');
     else if (hash.has('roversa-robot')) show('robot');
-    else if (hash.has('roversa-code')) show('code');
+    else if (hash.has('code-quest') || hash.has('roversa-code')) show('code');
   }
   window.addEventListener('hashchange', openFromHash);
 
-  // Shared with the Roversa Code mode (js/code.js).
+  // Shared with the Code Quest mode (js/code.js).
   globalThis.RoversaGame = { PIECE_SHAPE, PIECE_COLORS, ICON_COLOR, DOT, iconMarkup, say, show, speaking };
   SP.ready.then(() => {
     titleRobot.getContext('2d').drawImage(SP.smileyRobot(), 0, 0);
