@@ -130,7 +130,7 @@ globalThis.ROVERSA_LEVELS = [
   },
   {
     name: 'Turn the Corner',
-    hint: 'Turn Left and Turn Right spin Roversa in place. They do not move it.',
+    hint: 'Turn Left and Turn Right make Roversa turn in place. They do not move Roversa to a new square.',
     world: 'pond',
     newPiece: 'R',
     startDir: 'N',
@@ -188,7 +188,7 @@ globalThis.ROVERSA_LEVELS = [
   },
   {
     name: 'Repeat Power',
-    hint: 'Only one Forward piece! The red Roversa piece repeats the piece before it.',
+    hint: 'Only one Forward piece? Use the red Roversa piece to repeat the move before it.',
     world: 'island',
     newPiece: 'P',
     startDir: 'E',
