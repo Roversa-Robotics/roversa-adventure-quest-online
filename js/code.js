@@ -1497,7 +1497,10 @@
     run.bumping = false;
   }
 
+  // With a real Roversa connected, the robot plays the sounds and tunes, so
+  // the screen stays quiet (it waits for the robot instead).
   async function playSound(s, times) {
+    if (run && run.real) return;
     for (let k = 0; k < (times || 1) && !run.stop; k++) await sleep(playNotes(s.notes, s.type, s.vol) + 120);
   }
 
@@ -1516,6 +1519,7 @@
       case 'SOUND': await playSound(SOUNDS[p.snd] || SOUNDS.happy, p.n); return;
       // A tune plays without changing the lights.
       case 'MUSIC':
+        if (run.real) return;
         for (const k of p.notes || []) {
           if (run.stop) return;
           await sleep(playNotes([[NOTE[k], 0.32]], 'triangle', 0.2));
