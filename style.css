@@ -751,6 +751,23 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 .code-bump .bump-head { margin-left: 0; margin-right: 6px; }
 .code-note { margin: 8px 0 0; font-weight: 700; color: var(--yellow); }
 .code-note[hidden] { display: none; }
+/* A real Roversa connected to Code Quest (roversa-firmware #43). */
+.code-robot-note { color: var(--text, #fff); }
+.code-robot-note.good { color: #7be08a; }
+.code-robot-note.bad { color: #ff8a80; }
+/* Pieces (and levels) the connected robot can't run: dimmed, with a "?" badge. */
+.cpiece.nobot, .code-lv.nobot { position: relative; }
+.cpiece.nobot > svg { opacity: 0.45; filter: grayscale(0.6); }
+.cpiece.nobot::after, .code-lv.nobot::after {
+  content: '?'; position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; border-radius: 50%;
+  background: #2c9be0; color: #fff; border: 2px solid #fff; font: 700 12px/14px sans-serif; text-align: center; pointer-events: none;
+}
+.code-lv.nobot::after { width: 14px; height: 14px; font-size: 10px; line-height: 11px; top: -4px; right: -4px; }
+.cpiece.nobot-flash { animation: code-nobot-flash 0.35s 3; }
+@keyframes code-nobot-flash { 50% { transform: scale(1.15); } }
+.code-pop-text { margin: 8px 0 14px; font-weight: 700; line-height: 1.35; }
+.code-pop-acts.code-pop-wide { flex-wrap: wrap; }
+.code-pop-acts.code-pop-wide .btn { flex: 1 1 auto; }
 /* A loop: a gray band around its pieces, with the round it is on while it runs. */
 .code-band {
   position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px 0;

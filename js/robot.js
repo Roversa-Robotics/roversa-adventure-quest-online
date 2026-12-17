@@ -5,10 +5,18 @@
 // Lines the app sends are at most 20 bytes; the robot's HELLO reply is longer
 // and arrives in pieces, which onData joins up to the newline.
 //   app -> robot   HELLO, CLR, ADD,<letters>, END,<count>, RUN, STOP
-//   robot -> app   ROVERSA,fw=<version>,proto=<n>,cmdmax=<max steps>,caps=<a>+<b>,
-//                    name=<XXX>,mode=open|locked,lock=wait|ok
-//                  OK,<n>  ERR,...  RUN,<n>  STEP,<i>  DONE  STOPPED
+//                  and with the "steps" capability (firmware 3.3.0, proto 2):
+//                  S,<step>, RUN,STEP (pause after each step), NEXT
+//   robot -> app   ROVERSA,fw=<version>,proto=<n>,cmdmax=<max steps>,movemax=<n>,
+//                    caps=<a>+<b>,name=<XXX>,mode=open|locked,lock=wait|ok
+//                  OK,<n>  ERR,...  RUN,<n>  STEP,<i>[,<round>]  PAUSE,<i>
+//                  BUG,MOVES|END  DONE  STOPPED
 //                  LOCK,OK  LOCK,NO  LOCK,TIMEOUT
+// Steps (one puzzle piece each, see firmware-cpp/source/BleLink.h): F3 B1 L2 R9,
+// E2 (Beep), O4 / N (Loop / Loop end), W5 (Wait seconds), Sgiggle,3 (a sound by
+// name), P0AFFDC4 (a picture: 25 lights as 7 hex digits, top-left first), X (Stop).
+// The robot runs loops the same way Code Quest does, so the n-th STEP line it
+// sends is the n-th piece Code Quest runs (waitItem).
 // A robot whose Bluetooth menu is set to Locked answers HELLO with lock=wait:
 // someone at the robot must press Play before it takes any other command
 // (they get ERR,LOCKED). It then sends LOCK,OK (Play), LOCK,NO (Stop) or
@@ -35,9 +43,12 @@
   let buffer = '';
   let waiters = [];
   // Progress of the run started last: the highest STEP seen, and whether it ended.
-  let progress = { step: -1, ended: false };
+  // count is how many STEP lines have come (for runs of steps).
+  let progress = { step: -1, count: 0, pauses: 0, ended: false };
   // While a Locked robot waits for its Play press: { name } of that robot.
   let waiting = null;
+  // The last ERR line, so an upload can tell a step the robot refused.
+  let lastErr = null;
   const listeners = { change: [], message: [], lock: [] };
   // How long to wait for the Play press. The robot gives up after 15 s once
   // it shows the prompt, but holds the prompt while a menu is open, so this
@@ -60,8 +71,11 @@
       buffer = buffer.slice(nl + 1);
       if (!line) continue;
       console.debug('Roversa robot <-', line);
-      const [kind, arg] = line.split(',');
-      if (kind === 'STEP') progress.step = Math.max(progress.step, Number(arg));
+      const args = line.split(',');
+      const [kind, arg] = args;
+      if (kind === 'STEP') { progress.step = Math.max(progress.step, Number(arg)); progress.count++; }
+      if (kind === 'PAUSE') progress.pauses++;
+      if (kind === 'ERR') lastErr = line;
       // An error (such as ERR,BUSY when a settings menu is open) means nothing will run.
       if (kind === 'DONE' || kind === 'STOPPED' || kind === 'ERR') progress.ended = true;
       const w = waiters.find((x) => x.match(line));
@@ -70,7 +84,7 @@
         clearTimeout(w.timer);
         w.resolve(line);
       }
-      emit('message', { line, kind, arg });
+      emit('message', { line, kind, arg, args });
     }
   }
 
@@ -119,6 +133,7 @@
       version: fields.fw || '',
       proto: Number(fields.proto) || 0,
       maxSteps: Number(fields.cmdmax) || 64,
+      maxMoves: Number(fields.movemax) || 0,
       caps: fields.caps ? fields.caps.split('+') : [],
       // Firmware before the Bluetooth menu has none of these: it acts as Open.
       mode: fields.mode || 'open',
@@ -219,13 +234,51 @@
     for (let i = 0; i < letters.length; i += ADD_CHUNK) await send('ADD,' + letters.slice(i, i + ADD_CHUNK));
     const ok = await request('END,' + letters.length, (l) => l.startsWith('OK,') || l.startsWith('ERR'));
     if (ok.startsWith('ERR')) throw new Error(ok);
-    progress = { step: -1, ended: false };
+    progress = { step: -1, count: 0, pauses: 0, ended: false };
     await send('RUN');
     return letters.length;
   }
 
   // Resolves once the robot has started step i (counting from 0) of the run, or ended,
   // or after timeoutMs, so a robot that drops out never holds up the game.
+  // Loads steps (strings such as 'F3' or 'Sgiggle,2', one per puzzle piece)
+  // into a robot with the "steps" capability and starts it. With step: true
+  // the robot pauses after each piece until next() (or resume()).
+  async function runSteps(steps, { step = false } = {}) {
+    if (!info.caps.includes('steps')) throw new Error('robot has no steps');
+    if (steps.length > info.maxSteps) throw new Error('too many steps');
+    const cleared = await request('CLR', (l) => l === 'OK,0' || l.startsWith('ERR'));
+    if (cleared.startsWith('ERR')) throw new Error(cleared);
+    lastErr = null;
+    for (const s of steps) await send('S,' + s);
+    // A step the robot can't read gets ERR,BAD,<i> straight away, and then
+    // the robot ignores END, so the ERR is the answer (it may come first).
+    if (lastErr) throw new Error(lastErr);
+    let ok;
+    try {
+      ok = await request('END,' + steps.length, (l) => l.startsWith('OK,') || l.startsWith('ERR'));
+    } catch (e) {
+      throw lastErr ? new Error(lastErr) : e;
+    }
+    if (ok.startsWith('ERR')) throw new Error(ok);
+    progress = { step: -1, count: 0, pauses: 0, ended: false };
+    await send(step ? 'RUN,STEP' : 'RUN');
+    return steps.length;
+  }
+
+  // Resolves once the robot has started the k-th piece of the run (counting
+  // from 0, loops counted round by round), or ended, or after timeoutMs.
+  function waitItem(k, timeoutMs = 8000) {
+    if (!connected() || progress.count > k || progress.ended) return Promise.resolve();
+    return waitFor(() => progress.count > k || progress.ended || !connected(), timeoutMs);
+  }
+
+  // Step mode: resolves once the robot has paused after the k-th piece.
+  function waitPause(k, timeoutMs = 8000) {
+    if (!connected() || progress.pauses > k || progress.ended) return Promise.resolve();
+    return waitFor(() => progress.pauses > k || progress.ended || !connected(), timeoutMs);
+  }
+
   function waitStep(i, timeoutMs = 8000) {
     if (!connected() || progress.step >= i || progress.ended) return Promise.resolve();
     return waitFor(() => progress.step >= i || progress.ended || !connected(), timeoutMs);
@@ -239,6 +292,13 @@
   function stop() {
     if (connected()) send('STOP').catch(() => {});
   }
+  // Step mode: run the next piece, or carry on without pausing.
+  function next() {
+    if (connected()) send('NEXT').catch(() => {});
+  }
+  function resume() {
+    if (connected()) send('RUN').catch(() => {});
+  }
 
   root.RoversaRobot = {
     get supported() { return !!(root.navigator && root.navigator.bluetooth); },
@@ -250,8 +310,14 @@
     disconnect,
     cancel,
     start,
+    runSteps,
     stop,
+    next,
+    resume,
     waitStep,
+    waitItem,
+    waitPause,
+    get ended() { return progress.ended; },
     waitDone,
     on(type, fn) { listeners[type].push(fn); },
     parseHello,

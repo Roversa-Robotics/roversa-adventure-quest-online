@@ -2468,7 +2468,7 @@
   function syncRobotBtn() {
     const on = !!ROBOT && ROBOT.connected;
     const label = on ? tr('robot.disconnect', { name: ROBOT.info.name }) : (ROBOT && ROBOT.waiting) ? tr('rsetup.lock.cancel') : tr('robot.connect');
-    [['#btn-robot', game.mode === 'robot'], ['#btn-robot-setup', true]].forEach(([sel, show]) => {
+    [['#btn-robot', game.mode === 'robot'], ['#btn-robot-setup', true], ['#btn-robot-code', true]].forEach(([sel, show]) => {
       const btn = $(sel);
       btn.hidden = !ROBOT || !ROBOT.supported || !show;
       btn.classList.toggle('linked', on);
@@ -2594,6 +2594,15 @@
       if (ROBOT.connected) { ROBOT.disconnect(); return; }
       robotSetupNote = await connectRobot();
       renderRobotSetup();
+      syncRobotBtn();
+    });
+    // The same button on the Code Quest screen (js/code.js shows the note).
+    $('#btn-robot-code').addEventListener('click', async () => {
+      SND.tap();
+      if (ROBOT.waiting) { ROBOT.cancel(); return; }
+      if (ROBOT.connected) { ROBOT.disconnect(); return; }
+      const res = await connectRobot();
+      document.dispatchEvent(new CustomEvent('roversa:robot-note', { detail: res }));
       syncRobotBtn();
     });
     ROBOT.on('lock', (ev) => {

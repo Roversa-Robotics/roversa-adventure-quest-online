@@ -190,6 +190,20 @@ runs just that piece. Drag the marker back (or use the arrow keys on it) to run
 pieces again from that point. Without a robot connected, only Roversa on the screen drives.
 Adventures and Dice Quest never drive the real robot.
 
+**Code Quest** connects with the Bluetooth button in its header. With a robot
+connected, the robot runs the algorithm and the screen follows it: the robot
+sends a line as it starts each piece (round by round in loops), and Roversa on
+the screen waits for it. The map then has no obstacles or walls and can't be
+edited, and the microphone and camera buttons go away, because the real
+robot's own floor and sensors count. ▶| uses the robot's step mode: it pauses
+after each piece until the next ▶|, and ▶ carries on without pausing. Which
+pieces a robot can run comes from the capabilities in its HELLO reply
+(`steps` in firmware 3.3.0 covers Levels 1 and 2; see roversa-firmware #43).
+Pieces and levels it can't run are dimmed with a **?** badge, and ▶ then
+offers to run on the screen only or to take those pieces out. A robot on
+firmware 3.2 can still run moves (sent as letters), but not step mode.
+`node tools/check-robot.js` checks the protocol against a pretend robot.
+
 The robot needs Roversa firmware 3.2.0 or later, which speaks this protocol
 over the Bluetooth UART service. Each message is one line. The app's lines are
 at most 20 bytes; the robot's HELLO reply is longer and arrives in pieces.

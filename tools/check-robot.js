@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Checks js/robot.js against a pretend Roversa that speaks the Bluetooth
 // protocol: reading HELLO, and connecting to a robot whose Bluetooth menu is
-// Open, or Locked (Play pressed, Stop pressed, timed out, cancelled, link lost).
+// Open, or Locked (Play pressed, Stop pressed, timed out, cancelled, link lost),
+// and (firmware 3.3.0, "steps") sending Code Quest steps, in step mode too.
 // No real robot or browser needed. Usage: node tools/check-robot.js
 const path = require('path');
 
@@ -14,9 +15,10 @@ const UART_RX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 // A pretend robot. `mode` is its Bluetooth setting; `answer` is what happens
 // at the Play prompt: 'play', 'stop', 'timeout', 'drop' or 'none'.
 function fakeRobot({ mode = 'open', answer = 'play', firmware = 'new' } = {}) {
+  // firmware: 'old' (3.1, no Bluetooth menu), 'new' (3.2) or 'steps' (3.3.0).
   const enc = new TextEncoder();
   const dec = new TextDecoder();
-  const robot = { mode, answer, waiting: false, sent: [], got: [] };
+  const robot = { mode, answer, waiting: false, sent: [], got: [], steps: [], paused: false, stepMode: false, at: 0 };
   const handlers = { notify: [], disconnected: [] };
   const gatt = { connected: false };
   const say = (line) => {
@@ -34,18 +36,38 @@ function fakeRobot({ mode = 'open', answer = 'play', firmware = 'new' } = {}) {
     setTimeout(() => handlers.disconnected.forEach((fn) => fn()), 1);
   };
   robot.drop = drop;
+  robot.next = () => {
+    if (robot.at >= robot.steps.length) { say('DONE'); return; }
+    const i = robot.at++;
+    say('STEP,' + i);
+    if (robot.stepMode && robot.at < robot.steps.length) setTimeout(() => { robot.paused = true; say('PAUSE,' + i); }, 5);
+    else setTimeout(robot.next, 5);
+  };
   const onLine = (line) => {
     robot.got.push(line);
     const cmd = line.split(',')[0];
     if (cmd === 'HELLO') {
-      let hello = 'ROVERSA,fw=3.2.0,proto=1,cmdmax=64,caps=prog';
-      if (firmware === 'new') hello += '+lock,name=KAT,mode=' + (robot.mode === 'locked' ? 'locked' : 'open') + ',lock=' + (robot.waiting ? 'wait' : 'ok');
+      let hello = firmware === 'steps' ? 'ROVERSA,fw=3.3.0,proto=2,cmdmax=64,movemax=100,caps=prog+steps' : 'ROVERSA,fw=3.2.0,proto=1,cmdmax=64,caps=prog';
+      if (firmware !== 'old') hello += '+lock,name=KAT,mode=' + (robot.mode === 'locked' ? 'locked' : 'open') + ',lock=' + (robot.waiting ? 'wait' : 'ok');
       say(hello);
     } else if (cmd === 'STOP') say('STOPPED');
     else if (robot.waiting) say('ERR,LOCKED');
-    else if (cmd === 'CLR') say('OK,0');
-    else if (cmd === 'END') say('OK,' + line.split(',')[1]);
-    else if (cmd === 'RUN') { say('RUN,1'); say('STEP,0'); say('DONE'); }
+    else if (cmd === 'CLR') { robot.steps = []; robot.bad = false; say('OK,0'); }
+    else if (cmd === 'S' && firmware === 'steps') {
+      const step = line.slice(2);
+      if (robot.bad) return;
+      if (!/^([FBLRE][1-9]?|O[2-9]?|N|X|W[1-9]?|S(beep|giggle|happy|hello|mysterious|sad|slide|soaring|spring|twinkle|yawn)(,[1-9])?|P[0-9A-F]{7})$/.test(step)) { robot.bad = true; say('ERR,BAD,' + robot.steps.length); return; }
+      robot.steps.push(step);
+    } else if (cmd === 'END') { if (!robot.bad) say('OK,' + line.split(',')[1]); }
+    else if (cmd === 'RUN' && robot.paused) { robot.stepMode = false; robot.paused = false; robot.next(); }
+    else if (cmd === 'NEXT') { if (robot.paused) { robot.paused = false; robot.next(); } else say('ERR,BUSY'); }
+    else if (cmd === 'RUN' && firmware === 'steps') {
+      // Runs the steps one after another (no loops here), pausing after each in step mode.
+      robot.stepMode = line === 'RUN,STEP';
+      robot.at = 0;
+      say('RUN,' + robot.steps.length);
+      robot.next();
+    } else if (cmd === 'RUN') { say('RUN,1'); say('STEP,0'); say('DONE'); }
   };
   gatt.connect = async () => {
     gatt.connected = true;
@@ -144,6 +166,37 @@ async function connectCase(opts, during) {
     R.cancel();
   });
   check(c.error && c.error.code === 'cancelled' && !c.robot.device.gatt.connected, 'Locked + Cancel in the app: cancelled and disconnected');
+
+  const hs = R0.parseHello('ROVERSA,fw=3.3.0,proto=2,cmdmax=64,movemax=100,caps=prog+lock+steps,name=KAT,mode=open,lock=ok', 'x');
+  check(hs.proto === 2 && hs.maxMoves === 100 && hs.caps.includes('steps'), 'HELLO: reads proto 2, movemax and the steps capability');
+
+  c = await connectCase({ firmware: 'steps' });
+  await c.R.runSteps(['F3', 'Sgiggle,2', 'P0AFFDC4', 'X']);
+  check(c.robot.got.filter((l) => l.startsWith('S,')).join(' ') === 'S,F3 S,Sgiggle,2 S,P0AFFDC4 S,X' && c.robot.got.includes('END,4') && c.robot.got.includes('RUN'), 'Steps: one S line per piece, then END and RUN');
+  await c.R.waitItem(3, 500);
+  await c.R.waitDone(500);
+  check(c.R.ended, 'Steps: waitItem follows the STEP lines to DONE');
+
+  let failedRun = null;
+  try { await c.R.runSteps(['F1', 'Sbark']); } catch (e) { failedRun = e; }
+  check(failedRun && /ERR,BAD,1/.test(failedRun.message), 'Steps: a step the robot can\'t read fails with ERR,BAD');
+
+  c = await connectCase({ firmware: 'steps' });
+  await c.R.runSteps(['F1', 'E1', 'L1'], { step: true });
+  check(c.robot.got.includes('RUN,STEP'), 'Step mode: starts with RUN,STEP');
+  await c.R.waitPause(0, 500);
+  check(c.robot.paused && !c.R.ended, 'Step mode: the robot pauses after the first piece');
+  c.R.next();
+  await c.R.waitPause(1, 500);
+  check(c.robot.got.includes('NEXT') && c.robot.sent.includes('STEP,1'), 'Step mode: NEXT runs the next piece');
+  c.R.resume();
+  await c.R.waitDone(500);
+  check(c.R.ended && c.robot.sent.includes('STEP,2'), 'Step mode: RUN while paused carries on to the end');
+
+  let noSteps = null;
+  c = await connectCase({ firmware: 'new' });
+  try { await c.R.runSteps(['F1']); } catch (e) { noSteps = e; }
+  check(noSteps && !c.robot.got.includes('CLR'), 'Firmware 3.2: runSteps refuses before sending anything');
 
   if (failed) process.exit(1);
   console.log('All robot checks passed.');
