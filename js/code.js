@@ -1470,7 +1470,15 @@
 
   async function oneMove(cmd) {
     if (run.moves >= MAX_MOVES) { await bug(tr('code.bug.moves')); return false; }
-    run.moves++;
+    // A real Roversa that reports each move ("moves"): wait until it has
+    // done this one, so the screen stays in step, and bump where it bumped.
+    const real = run.real;
+    if (real && real.moves) {
+      const how = await ROBOT.waitMove(run.moves++, 30000);
+      if (run.stop || how === null) return false;
+      if (how === 'rule') { await followBumps(real); return !run.stop; }
+      if (how === 'bump') { sfx.bump(); await wiggle(); return !run.stop; }
+    } else run.moves++;
     if (cmd === 'L' || cmd === 'R') {
       const d = cmd === 'L' ? -1 : 1;
       robot.dir = (robot.dir + d + 4) % 4;
@@ -1666,7 +1674,7 @@
       if (ROBOT.info.caps.includes('steps')) {
         const rule = bumpOn() && state.bump.length ? state.bump.map(robotStep) : [];
         await ROBOT.runSteps(list.flatMap(robotSteps), { step: stepping, rule });
-        return { steps: true, stepMode: stepping, picks: 0, bumpsShown: 0 };
+        return { steps: true, stepMode: stepping, picks: 0, bumpsShown: 0, moves: ROBOT.info.caps.includes('moves') };
       }
       // Firmware 3.2: moves only, one letter per move.
       const first = [];

@@ -10,7 +10,8 @@
 //   robot -> app   ROVERSA,fw=<version>,proto=<n>,cmdmax=<max steps>,movemax=<n>,
 //                    caps=<a>+<b>,name=<XXX>,mode=open|locked,lock=wait|ok
 //                  OK,<n>  ERR,...  RUN,<n>  STEP,<i>[,<round>]  PAUSE,<i>
-//                  PICK,Y|N  BUMP  BSTEP,<k>  BACK  BUG,MOVES|END|TIMEOUT  DONE  STOPPED
+//                  MOVE,<n>[,BUMP]  PICK,Y|N  BUMP  BSTEP,<k>  BACK
+//                  BUG,MOVES|END|TIMEOUT  DONE  STOPPED
 //                  LOCK,OK  LOCK,NO  LOCK,TIMEOUT
 // Steps (one puzzle piece each, see firmware-cpp/source/BleLink.h): F3 B1 L2 R9,
 // E2 (Beep), O4 / N (Loop / Loop end), W5 (Wait seconds), Sgiggle,3 (a sound by
@@ -51,7 +52,7 @@
   let waiters = [];
   // Progress of the run started last: the highest STEP seen, and whether it ended.
   // count is how many STEP lines have come (for runs of steps).
-  let progress = { step: -1, count: 0, pauses: 0, picks: [], bumps: [], ended: false };
+  let progress = { step: -1, count: 0, pauses: 0, picks: [], bumps: [], moves: [], ended: false };
   // While a Locked robot waits for its Play press: { name } of that robot.
   let waiting = null;
   // The last ERR line, so an upload can tell a step the robot refused.
@@ -84,6 +85,10 @@
       if (kind === 'PAUSE') progress.pauses++;
       if (kind === 'PICK') progress.picks.push(arg === 'Y');
       if (kind === 'BUMP') progress.bumps.push({ steps: 0, back: false });
+      // "moves" capability: how each move of the run ended, in order. A bump
+      // that starts the bump rule (BUMP) ends its move too.
+      if (kind === 'MOVE') progress.moves.push(args[2] === 'BUMP' ? 'bump' : 'ok');
+      if (kind === 'BUMP') progress.moves.push('rule');
       const bump = progress.bumps[progress.bumps.length - 1];
       if (kind === 'BSTEP' && bump) bump.steps++;
       if (kind === 'BACK' && bump) bump.back = true;
@@ -246,7 +251,7 @@
     for (let i = 0; i < letters.length; i += ADD_CHUNK) await send('ADD,' + letters.slice(i, i + ADD_CHUNK));
     const ok = await request('END,' + letters.length, (l) => l.startsWith('OK,') || l.startsWith('ERR'));
     if (ok.startsWith('ERR')) throw new Error(ok);
-    progress = { step: -1, count: 0, pauses: 0, picks: [], bumps: [], ended: false };
+    progress = { step: -1, count: 0, pauses: 0, picks: [], bumps: [], moves: [], ended: false };
     await send('RUN');
     return letters.length;
   }
@@ -276,7 +281,7 @@
       throw lastErr ? new Error(lastErr) : e;
     }
     if (ok.startsWith('ERR')) throw new Error(ok);
-    progress = { step: -1, count: 0, pauses: 0, picks: [], bumps: [], ended: false };
+    progress = { step: -1, count: 0, pauses: 0, picks: [], bumps: [], moves: [], ended: false };
     await send(step ? 'RUN,STEP' : 'RUN');
     return steps.length + rule.length;
   }
@@ -297,6 +302,13 @@
   // Step mode: resolves once the robot has paused after the k-th piece.
   function waitPause(k, timeoutMs = 8000, bumpsSeen) {
     return waitUntil(() => progress.pauses > k, timeoutMs, bumpsSeen);
+  }
+
+  // How move m of the run (from 0) ended: 'ok', 'bump', 'rule' (a bump that
+  // starts the bump rule), or null if the run ended (or timeoutMs passed) first.
+  async function waitMove(m, timeoutMs = 8000) {
+    await waitUntil(() => progress.moves.length > m, timeoutMs);
+    return progress.moves.length > m ? progress.moves[m] : null;
   }
 
   // The e-th bump of the run (from 0): resolves true once it has started rule
@@ -366,6 +378,7 @@
     waitItemDone,
     waitPick,
     waitBumpStep,
+    waitMove,
     waitBack,
     get bumps() { return progress.bumps.length; },
     get ended() { return progress.ended; },

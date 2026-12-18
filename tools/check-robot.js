@@ -18,7 +18,7 @@ function fakeRobot({ mode = 'open', answer = 'play', firmware = 'new' } = {}) {
   // firmware: 'old' (3.1, no Bluetooth menu), 'new' (3.2) or 'steps' (3.3.0).
   const enc = new TextEncoder();
   const dec = new TextDecoder();
-  const robot = { mode, answer, waiting: false, sent: [], got: [], steps: [], rule: [], bumpAt: -1, paused: false, stepMode: false, at: 0 };
+  const robot = { mode, answer, waiting: false, sent: [], got: [], steps: [], rule: [], bumpAt: -1, mv: 0, paused: false, stepMode: false, at: 0 };
   const handlers = { notify: [], disconnected: [] };
   const gatt = { connected: false };
   const say = (line) => {
@@ -44,12 +44,15 @@ function fakeRobot({ mode = 'open', answer = 'play', firmware = 'new' } = {}) {
     if (robot.steps[i][0] === 'Q') { robot.at += 2; say('PICK,' + (robot.pick || 'Y')); }
     // A bump during step bumpAt: the rule runs (a Stop in it ends the run).
     if (i === robot.bumpAt) {
+      robot.mv++;
       say('BUMP');
       for (let k = 0; k < robot.rule.length; k++) {
         say('BSTEP,' + k);
         if (robot.rule[k] === 'X') { robot.at = 1e9; say('DONE'); return; }
       }
       say('BACK');
+    } else if (/^[FBLR]/.test(robot.steps[i])) {
+      for (let k = 0; k < Number(robot.steps[i][1] || 1); k++) say('MOVE,' + robot.mv++);
     }
     if (robot.stepMode && robot.at < robot.steps.length) setTimeout(() => { robot.paused = true; say('PAUSE,' + i); }, 5);
     else setTimeout(robot.next, 5);
@@ -58,7 +61,7 @@ function fakeRobot({ mode = 'open', answer = 'play', firmware = 'new' } = {}) {
     robot.got.push(line);
     const cmd = line.split(',')[0];
     if (cmd === 'HELLO') {
-      let hello = firmware === 'steps' ? 'ROVERSA,fw=3.3.0,proto=2,cmdmax=64,movemax=100,caps=prog+steps+tune+clap+shadow+choice+bumprule' : 'ROVERSA,fw=3.2.0,proto=1,cmdmax=64,caps=prog';
+      let hello = firmware === 'steps' ? 'ROVERSA,fw=3.3.0,proto=2,cmdmax=64,movemax=100,caps=prog+steps+moves+tune+clap+shadow+choice+bumprule' : 'ROVERSA,fw=3.2.0,proto=1,cmdmax=64,caps=prog';
       if (firmware !== 'old') hello += '+lock,name=KAT,mode=' + (robot.mode === 'locked' ? 'locked' : 'open') + ',lock=' + (robot.waiting ? 'wait' : 'ok');
       say(hello);
     } else if (cmd === 'STOP') say('STOPPED');
@@ -224,6 +227,16 @@ async function connectCase(opts, during) {
   await c.R.waitDone(1000);
   check(c.R.ended && c.robot.sent.indexOf('BACK') < c.robot.sent.indexOf('STEP,1'), 'Stage C: BACK, then the program carries on');
   check(await c.R.waitBumpStep(0, 2, 200) === false, 'Stage C: waitBumpStep gives false past the end of the rule');
+
+  c = await connectCase({ firmware: 'steps' });
+  await c.R.runSteps(['F2', 'E1']);
+  check(await c.R.waitMove(0, 1000) === 'ok' && await c.R.waitMove(1, 1000) === 'ok', 'Moves: waitMove follows MOVE lines');
+  await c.R.waitDone(1000);
+  check(await c.R.waitMove(2, 200) === null, 'Moves: waitMove gives null once the run has ended');
+  c = await connectCase({ firmware: 'steps' });
+  c.robot.bumpAt = 0;
+  await c.R.runSteps(['F2'], { rule: ['B1'] });
+  check(await c.R.waitMove(0, 1000) === 'rule', 'Moves: a bump that starts the rule counts as that move');
 
   let noSteps = null;
   c = await connectCase({ firmware: 'new' });
