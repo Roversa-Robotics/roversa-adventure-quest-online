@@ -18,7 +18,7 @@
 // name), P0AFFDC4 (a picture: 25 lights as 7 hex digits, top-left first), X (Stop).
 // With the "tune", "clap", "shadow" and "choice" capabilities too: T0247 (a tune,
 // bells 0-7), C30 / H15 (wait for clap / shadow, giving up after 1-30 s), QC4
-// (yes or no: clap or shadow for 1-9 s, followed by its yes step and its no step,
+// (yes or no: clap or shadow for 1-30 s, followed by its yes step and its no step,
 // Z for nothing). A yes or no sends PICK,Y or PICK,N, and its sides no STEP lines.
 // With "bumprule": BUMP,<step> lines load the bump rule (after the S lines; END
 // counts both). On a bump the robot sends BUMP, BSTEP,<k> as each rule step

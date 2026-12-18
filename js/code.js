@@ -89,10 +89,10 @@
     LOOP: { key: 'n', values: [2, 3, 4, 5, 6, 7, 8, 9], start: 2 },
     WAIT: { key: 'n', values: NINE, start: 1 },
     // Sensors give up after this many seconds (at most 30, as on the robot).
-    CLAP: { key: 'limit', values: [5, 10, 15, 20, 25, 30], start: 30 },
-    SHADOW: { key: 'limit', values: [5, 10, 15, 20, 25, 30], start: 30 },
+    CLAP: { key: 'limit', values: [5, 10, 15, 20, 25, 30], start: 20 },
+    SHADOW: { key: 'limit', values: [5, 10, 15, 20, 25, 30], start: 20 },
     // A yes/no choice listens this many seconds.
-    IF: { key: 'limit', values: [2, 3, 4, 5, 6, 7, 8, 9], start: 4 },
+    IF: { key: 'limit', values: [5, 10, 15, 20, 25, 30], start: 20 },
   };
 
   // The robot's 5x5 pictures. '#' is a light that is on. Some come in pairs
@@ -258,7 +258,7 @@
     if (p.t === 'WAIT') return tr('code.secs', { name, n: p.n });
     if (p.t === 'SOUND') return (p.n > 1 ? tr('code.times', { name, n: p.n }) : name) + ': ' + tr('code.snd.' + p.snd);
     if (p.t === 'LOOK') return name + ': ' + tr('code.pic.' + p.pic);
-    if (p.t === 'CLAP' || p.t === 'SHADOW') return name + ', ' + tr('code.upTo', { n: p.limit || 30 });
+    if (p.t === 'CLAP' || p.t === 'SHADOW') return name + ', ' + tr('code.upTo', { n: p.limit || 20 });
     if (p.t === 'IF') return tr('code.ifSays', { sensor: tr('code.p.' + p.sensor), yes: p.yes ? pieceName(p.yes) : tr('code.nothing'), no: p.no ? pieceName(p.no) : tr('code.nothing') });
     return name;
   }
@@ -380,6 +380,9 @@
       if (!p) return;
       if (p.t === 'SOUND' && !SOUNDS[p.snd]) p.snd = OLD_SOUNDS[p.snd] || 'happy';
       if (p.t === 'IF') { fix(p.yes); fix(p.no); }
+      // Yes or no used to listen 2-9 s; it now takes 5-30 s like the waits.
+      if (p.t === 'IF' && p.limit < 5) p.limit = 5;
+      if (p.t === 'IF' && p.limit % 5) p.limit = Math.round(p.limit / 5) * 5;
     };
     Object.values(state.programs).forEach((list) => (list || []).forEach(fix));
     (state.bump || []).forEach(fix);
@@ -1557,22 +1560,22 @@
         animateLeds(FRAMES[p.t]);
         // A real Roversa listens with its own sensors: wait until it has.
         if (run.real) {
-          run.limit = p.limit || 30;
+          run.limit = p.limit || 20;
           await ROBOT.waitItemDone(run.k, run.limit * 1000 + 15000);
           restoreLeds();
           return;
         }
-        const heard = await waitSensor(p.t, (p.limit || 30) * 1000);
+        const heard = await waitSensor(p.t, (p.limit || 20) * 1000);
         restoreLeds();
-        if (!heard && !run.stop) await bug(tr('code.bug.timeout', { n: p.limit || 30 }));
+        if (!heard && !run.stop) await bug(tr('code.bug.timeout', { n: p.limit || 20 }));
         return;
       }
       case 'IF': {
         animateLeds(FRAMES[p.sensor]);
         // A real Roversa listens and says which side it picked (PICK).
         const heard = run.real
-          ? await ROBOT.waitPick(run.real.picks++, (p.limit || 4) * 1000 + 15000)
-          : await waitSensor(p.sensor, (p.limit || 4) * 1000);
+          ? await ROBOT.waitPick(run.real.picks++, (p.limit || 20) * 1000 + 15000)
+          : await waitSensor(p.sensor, (p.limit || 20) * 1000);
         restoreLeds();
         if (run.stop || heard === null) return;
         const q = heard ? p.yes : p.no;
@@ -1603,8 +1606,8 @@
       case 'DRAW': return 'P' + lightsHex(p.draw || BLANK);
       case 'STOP': return 'X';
       case 'MUSIC': return p.notes && p.notes.length ? 'T' + p.notes.slice(0, 8).join('') : 'Z';
-      case 'CLAP': return 'C' + (p.limit || 30);
-      case 'SHADOW': return 'H' + (p.limit || 30);
+      case 'CLAP': return 'C' + (p.limit || 20);
+      case 'SHADOW': return 'H' + (p.limit || 20);
       default: return null;
     }
   }
@@ -1613,7 +1616,7 @@
   function robotSteps(p) {
     if (p.t !== 'IF') return [robotStep(p)];
     const side = (q) => (q ? robotStep(q) : 'Z');
-    return ['Q' + (p.sensor === 'SHADOW' ? 'H' : 'C') + (p.limit || 4), side(p.yes), side(p.no)];
+    return ['Q' + (p.sensor === 'SHADOW' ? 'H' : 'C') + (p.limit || 20), side(p.yes), side(p.no)];
   }
 
   // The pieces in the algorithm (and bump rule) that the robot can't run.
@@ -1736,7 +1739,7 @@
         // the screen stops there too.
         if (!run.stop) {
           if (real.bug && !bubble) {
-            bug(real.bug === 'TIMEOUT' ? tr('code.bug.timeout', { n: run.limit || 30 })
+            bug(real.bug === 'TIMEOUT' ? tr('code.bug.timeout', { n: run.limit || 20 })
               : tr(real.bug === 'MOVES' ? 'code.bug.moves' : 'code.bug.end'));
           }
           stop();
