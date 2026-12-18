@@ -10,7 +10,7 @@
 //   robot -> app   ROVERSA,fw=<version>,proto=<n>,cmdmax=<max steps>,movemax=<n>,
 //                    caps=<a>+<b>,name=<XXX>,mode=open|locked,lock=wait|ok
 //                  OK,<n>  ERR,...  RUN,<n>  STEP,<i>[,<round>]  PAUSE,<i>
-//                  PICK,Y|N  BUG,MOVES|END|TIMEOUT  DONE  STOPPED
+//                  PICK,Y|N  BUMP  BSTEP,<k>  BACK  BUG,MOVES|END|TIMEOUT  DONE  STOPPED
 //                  LOCK,OK  LOCK,NO  LOCK,TIMEOUT
 // Steps (one puzzle piece each, see firmware-cpp/source/BleLink.h): F3 B1 L2 R9,
 // E2 (Beep), O4 / N (Loop / Loop end), W5 (Wait seconds), Sgiggle,3 (a sound by
@@ -19,6 +19,9 @@
 // bells 0-7), C30 / H15 (wait for clap / shadow, giving up after 1-30 s), QC4
 // (yes or no: clap or shadow for 1-9 s, followed by its yes step and its no step,
 // Z for nothing). A yes or no sends PICK,Y or PICK,N, and its sides no STEP lines.
+// With "bumprule": BUMP,<step> lines load the bump rule (after the S lines; END
+// counts both). On a bump the robot sends BUMP, BSTEP,<k> as each rule step
+// starts, and BACK when the program carries on.
 // The robot runs loops the same way Code Quest does, so the n-th STEP line it
 // sends is the n-th piece Code Quest runs (waitItem).
 // A robot whose Bluetooth menu is set to Locked answers HELLO with lock=wait:
@@ -48,7 +51,7 @@
   let waiters = [];
   // Progress of the run started last: the highest STEP seen, and whether it ended.
   // count is how many STEP lines have come (for runs of steps).
-  let progress = { step: -1, count: 0, pauses: 0, picks: [], ended: false };
+  let progress = { step: -1, count: 0, pauses: 0, picks: [], bumps: [], ended: false };
   // While a Locked robot waits for its Play press: { name } of that robot.
   let waiting = null;
   // The last ERR line, so an upload can tell a step the robot refused.
@@ -80,6 +83,10 @@
       if (kind === 'STEP') { progress.step = Math.max(progress.step, Number(arg)); progress.count++; }
       if (kind === 'PAUSE') progress.pauses++;
       if (kind === 'PICK') progress.picks.push(arg === 'Y');
+      if (kind === 'BUMP') progress.bumps.push({ steps: 0, back: false });
+      const bump = progress.bumps[progress.bumps.length - 1];
+      if (kind === 'BSTEP' && bump) bump.steps++;
+      if (kind === 'BACK' && bump) bump.back = true;
       if (kind === 'ERR') lastErr = line;
       // An error (such as ERR,BUSY when a settings menu is open) means nothing will run.
       if (kind === 'DONE' || kind === 'STOPPED' || kind === 'ERR') progress.ended = true;
@@ -239,7 +246,7 @@
     for (let i = 0; i < letters.length; i += ADD_CHUNK) await send('ADD,' + letters.slice(i, i + ADD_CHUNK));
     const ok = await request('END,' + letters.length, (l) => l.startsWith('OK,') || l.startsWith('ERR'));
     if (ok.startsWith('ERR')) throw new Error(ok);
-    progress = { step: -1, count: 0, pauses: 0, picks: [], ended: false };
+    progress = { step: -1, count: 0, pauses: 0, picks: [], bumps: [], ended: false };
     await send('RUN');
     return letters.length;
   }
@@ -249,39 +256,58 @@
   // Loads steps (strings such as 'F3' or 'Sgiggle,2', one per puzzle piece)
   // into a robot with the "steps" capability and starts it. With step: true
   // the robot pauses after each piece until next() (or resume()).
-  async function runSteps(steps, { step = false } = {}) {
+  // rule: the bump rule's steps (needs the "bumprule" capability).
+  async function runSteps(steps, { step = false, rule = [] } = {}) {
     if (!info.caps.includes('steps')) throw new Error('robot has no steps');
-    if (steps.length > info.maxSteps) throw new Error('too many steps');
+    if (rule.length && !info.caps.includes('bumprule')) throw new Error('robot has no bump rule');
+    if (steps.length + rule.length > info.maxSteps) throw new Error('too many steps');
     const cleared = await request('CLR', (l) => l === 'OK,0' || l.startsWith('ERR'));
     if (cleared.startsWith('ERR')) throw new Error(cleared);
     lastErr = null;
     for (const s of steps) await send('S,' + s);
+    for (const s of rule) await send('BUMP,' + s);
     // A step the robot can't read gets ERR,BAD,<i> straight away, and then
     // the robot ignores END, so the ERR is the answer (it may come first).
     if (lastErr) throw new Error(lastErr);
     let ok;
     try {
-      ok = await request('END,' + steps.length, (l) => l.startsWith('OK,') || l.startsWith('ERR'));
+      ok = await request('END,' + (steps.length + rule.length), (l) => l.startsWith('OK,') || l.startsWith('ERR'));
     } catch (e) {
       throw lastErr ? new Error(lastErr) : e;
     }
     if (ok.startsWith('ERR')) throw new Error(ok);
-    progress = { step: -1, count: 0, pauses: 0, picks: [], ended: false };
+    progress = { step: -1, count: 0, pauses: 0, picks: [], bumps: [], ended: false };
     await send(step ? 'RUN,STEP' : 'RUN');
-    return steps.length;
+    return steps.length + rule.length;
+  }
+
+  // Waits until done() or the run ends, or after timeoutMs. With bumpsSeen,
+  // also stops waiting once there are more bumps than that.
+  function waitUntil(done, timeoutMs, bumpsSeen) {
+    const ready = () => done() || progress.ended || !connected() || (bumpsSeen != null && progress.bumps.length > bumpsSeen);
+    return ready() ? Promise.resolve() : waitFor(ready, timeoutMs);
   }
 
   // Resolves once the robot has started the k-th piece of the run (counting
   // from 0, loops counted round by round), or ended, or after timeoutMs.
-  function waitItem(k, timeoutMs = 8000) {
-    if (!connected() || progress.count > k || progress.ended) return Promise.resolve();
-    return waitFor(() => progress.count > k || progress.ended || !connected(), timeoutMs);
+  function waitItem(k, timeoutMs = 8000, bumpsSeen) {
+    return waitUntil(() => progress.count > k, timeoutMs, bumpsSeen);
   }
 
   // Step mode: resolves once the robot has paused after the k-th piece.
-  function waitPause(k, timeoutMs = 8000) {
-    if (!connected() || progress.pauses > k || progress.ended) return Promise.resolve();
-    return waitFor(() => progress.pauses > k || progress.ended || !connected(), timeoutMs);
+  function waitPause(k, timeoutMs = 8000, bumpsSeen) {
+    return waitUntil(() => progress.pauses > k, timeoutMs, bumpsSeen);
+  }
+
+  // The e-th bump of the run (from 0): resolves true once it has started rule
+  // step k, false if it went BACK (or the run ended) first.
+  async function waitBumpStep(e, k, timeoutMs = 8000) {
+    const b = () => progress.bumps[e];
+    await waitUntil(() => b() && (b().steps > k || b().back), timeoutMs);
+    return !!(b() && b().steps > k);
+  }
+  function waitBack(e, timeoutMs = 8000) {
+    return waitUntil(() => progress.bumps[e] && progress.bumps[e].back, timeoutMs);
   }
 
   // Resolves once the robot is done with the k-th piece (it started the
@@ -305,9 +331,8 @@
     return waitFor(() => progress.step >= i || progress.ended || !connected(), timeoutMs);
   }
 
-  function waitDone(timeoutMs = 8000) {
-    if (!connected() || progress.ended) return Promise.resolve();
-    return waitFor(() => progress.ended, timeoutMs);
+  function waitDone(timeoutMs = 8000, bumpsSeen) {
+    return waitUntil(() => false, timeoutMs, bumpsSeen);
   }
 
   function stop() {
@@ -340,6 +365,9 @@
     waitPause,
     waitItemDone,
     waitPick,
+    waitBumpStep,
+    waitBack,
+    get bumps() { return progress.bumps.length; },
     get ended() { return progress.ended; },
     waitDone,
     on(type, fn) { listeners[type].push(fn); },

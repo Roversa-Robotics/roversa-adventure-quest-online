@@ -205,7 +205,9 @@ pieces a robot can run comes from the capabilities in its HELLO reply
 and `choice` cover Make a tune, Wait for clap / shadow and Yes or no; see
 roversa-firmware #43). The robot listens with its own microphone and light
 sensor; for a Yes or no it says which side it picked (`PICK,Y` / `PICK,N`)
-and the screen shows that side.
+and the screen shows that side. With `bumprule` the bump rule goes up as `BUMP,<step>`
+lines; when the robot bumps it sends `BUMP`, `BSTEP,<k>` for each rule piece
+and `BACK`, and the screen wiggles and runs the rule along with it.
 Pieces and levels it can't run are dimmed with a **?** badge, and ▶ then
 offers to run on the screen only or to take those pieces out. A robot on
 firmware 3.2 can still run moves (sent as letters), but not step mode.

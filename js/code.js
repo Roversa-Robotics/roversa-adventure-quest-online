@@ -1664,8 +1664,9 @@
   async function sendToRobot(list, stepping) {
     try {
       if (ROBOT.info.caps.includes('steps')) {
-        await ROBOT.runSteps(list.flatMap(robotSteps), { step: stepping });
-        return { steps: true, stepMode: stepping, picks: 0 };
+        const rule = bumpOn() && state.bump.length ? state.bump.map(robotStep) : [];
+        await ROBOT.runSteps(list.flatMap(robotSteps), { step: stepping, rule });
+        return { steps: true, stepMode: stepping, picks: 0, bumpsShown: 0 };
       }
       // Firmware 3.2: moves only, one letter per move.
       const first = [];
@@ -1683,8 +1684,37 @@
   // Holds the screen until the robot has started the same piece (the k-th
   // piece of the run), so the robot leads and the screen follows.
   async function keepUp(real, k, it) {
-    if (real.steps) await ROBOT.waitItem(k, 30000);
-    else await ROBOT.waitStep(real.first[it.i], 30000);
+    if (!real.steps) { await ROBOT.waitStep(real.first[it.i], 30000); return; }
+    do await ROBOT.waitItem(k, 30000, real.bumpsShown);
+    while (await followBumps(real) && !run.stop);
+  }
+
+  // The robot reported a bump (BUMP): the screen shows it and runs the bump
+  // rule along with the robot, one rule piece per BSTEP, until BACK. Gives
+  // true if it showed any.
+  async function followBumps(real) {
+    if (!real.steps || ROBOT.bumps <= real.bumpsShown) return false;
+    while (ROBOT.bumps > real.bumpsShown && !run.stop) {
+      const e = real.bumpsShown++;
+      sfx.bump();
+      await wiggle();
+      run.bumping = true;
+      animateLeds(FRAMES.BUMP);
+      await sleep(700);
+      restoreLeds();
+      const rule = state.bump || [];
+      for (let k = 0; k < rule.length && !run.stop; k++) {
+        if (!(await ROBOT.waitBumpStep(e, k, 60000))) break;
+        mark(k, 'bump');
+        await doPiece(rule[k]);
+        markDone(k, 'bump');
+      }
+      if (!run.stop) await ROBOT.waitBack(e, 60000);
+      mark(null, 'bump');
+      bumpEl.querySelectorAll('.cpiece.done').forEach((el) => el.classList.remove('done'));
+      run.bumping = false;
+    }
+    return true;
   }
 
   if (ROBOT) {
@@ -1753,7 +1783,8 @@
       // run the next one, or (Go pressed while stepping) carry on without
       // pausing. (NEXT before the robot is waiting would be refused.)
       if (k > 0 && real && real.stepMode) {
-        await ROBOT.waitPause(k - 1, 30000);
+        do await ROBOT.waitPause(k - 1, 30000, real.bumpsShown);
+        while (await followBumps(real) && !run.stop);
         if (run.stop) break;
         if (run.stepping) ROBOT.next();
         else { ROBOT.resume(); real.stepMode = false; }
@@ -1783,7 +1814,8 @@
     // The robot is slower than the screen: wait for it to finish.
     if (real && linked()) {
       if (run.stop && !run.finished && !real.stopped) ROBOT.stop();
-      await ROBOT.waitDone(60000);
+      do await ROBOT.waitDone(60000, real.bumpsShown);
+      while (await followBumps(real) && !run.stop && !ROBOT.ended);
     }
     const stopped = run.stop && !run.finished;
     const resetAfter = run.resetAfter;
