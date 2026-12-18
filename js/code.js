@@ -1547,6 +1547,13 @@
       case 'WAIT': await sleep(p.n * 1000); return;
       case 'CLAP': case 'SHADOW': {
         animateLeds(FRAMES[p.t]);
+        // A real Roversa listens with its own sensors: wait until it has.
+        if (run.real) {
+          run.limit = p.limit || 30;
+          await ROBOT.waitItemDone(run.k, run.limit * 1000 + 15000);
+          restoreLeds();
+          return;
+        }
         const heard = await waitSensor(p.t, (p.limit || 30) * 1000);
         restoreLeds();
         if (!heard && !run.stop) await bug(tr('code.bug.timeout', { n: p.limit || 30 }));
@@ -1554,9 +1561,12 @@
       }
       case 'IF': {
         animateLeds(FRAMES[p.sensor]);
-        const heard = await waitSensor(p.sensor, (p.limit || 4) * 1000);
+        // A real Roversa listens and says which side it picked (PICK).
+        const heard = run.real
+          ? await ROBOT.waitPick(run.real.picks++, (p.limit || 4) * 1000 + 15000)
+          : await waitSensor(p.sensor, (p.limit || 4) * 1000);
         restoreLeds();
-        if (run.stop) return;
+        if (run.stop || heard === null) return;
         const q = heard ? p.yes : p.no;
         const el = programEl.querySelector('.cpiece[data-row="main"][data-i="' + run.at + '"]');
         const wrap = el && el.parentElement.classList.contains('code-if') ? el.parentElement : null;
@@ -1584,8 +1594,18 @@
       case 'LOOK': return 'P' + lightsHex(PICTURES[p.pic] || PICTURES.heart);
       case 'DRAW': return 'P' + lightsHex(p.draw || BLANK);
       case 'STOP': return 'X';
+      case 'MUSIC': return p.notes && p.notes.length ? 'T' + p.notes.slice(0, 8).join('') : 'Z';
+      case 'CLAP': return 'C' + (p.limit || 30);
+      case 'SHADOW': return 'H' + (p.limit || 30);
       default: return null;
     }
+  }
+  // A piece as its robot steps: a yes or no is three (itself, its yes side
+  // and its no side, Z for nothing).
+  function robotSteps(p) {
+    if (p.t !== 'IF') return [robotStep(p)];
+    const side = (q) => (q ? robotStep(q) : 'Z');
+    return ['Q' + (p.sensor === 'SHADOW' ? 'H' : 'C') + (p.limit || 4), side(p.yes), side(p.no)];
   }
 
   // The pieces in the algorithm (and bump rule) that the robot can't run.
@@ -1644,8 +1664,8 @@
   async function sendToRobot(list, stepping) {
     try {
       if (ROBOT.info.caps.includes('steps')) {
-        await ROBOT.runSteps(list.map(robotStep), { step: stepping });
-        return { steps: true, stepMode: stepping };
+        await ROBOT.runSteps(list.flatMap(robotSteps), { step: stepping });
+        return { steps: true, stepMode: stepping, picks: 0 };
       }
       // Firmware 3.2: moves only, one letter per move.
       const first = [];
@@ -1677,7 +1697,10 @@
         // The robot stopped by itself (its Stop button, a bump, a bug):
         // the screen stops there too.
         if (!run.stop) {
-          if (real.bug && !bubble) bug(tr(real.bug === 'MOVES' ? 'code.bug.moves' : 'code.bug.end'));
+          if (real.bug && !bubble) {
+            bug(real.bug === 'TIMEOUT' ? tr('code.bug.timeout', { n: run.limit || 30 })
+              : tr(real.bug === 'MOVES' ? 'code.bug.moves' : 'code.bug.end'));
+          }
           stop();
         }
       }
@@ -1720,6 +1743,7 @@
     const items = [...plan(list)];
     for (let k = 0; k < items.length && !run.stop; k++) {
       const it = items[k];
+      run.k = k;
       if (run.stepping && k > 0) {
         await new Promise((res) => { run.gate = res; });
         run.gate = null;

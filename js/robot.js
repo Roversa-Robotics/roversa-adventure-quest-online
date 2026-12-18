@@ -10,11 +10,15 @@
 //   robot -> app   ROVERSA,fw=<version>,proto=<n>,cmdmax=<max steps>,movemax=<n>,
 //                    caps=<a>+<b>,name=<XXX>,mode=open|locked,lock=wait|ok
 //                  OK,<n>  ERR,...  RUN,<n>  STEP,<i>[,<round>]  PAUSE,<i>
-//                  BUG,MOVES|END  DONE  STOPPED
+//                  PICK,Y|N  BUG,MOVES|END|TIMEOUT  DONE  STOPPED
 //                  LOCK,OK  LOCK,NO  LOCK,TIMEOUT
 // Steps (one puzzle piece each, see firmware-cpp/source/BleLink.h): F3 B1 L2 R9,
 // E2 (Beep), O4 / N (Loop / Loop end), W5 (Wait seconds), Sgiggle,3 (a sound by
 // name), P0AFFDC4 (a picture: 25 lights as 7 hex digits, top-left first), X (Stop).
+// With the "tune", "clap", "shadow" and "choice" capabilities too: T0247 (a tune,
+// bells 0-7), C30 / H15 (wait for clap / shadow, giving up after 1-30 s), QC4
+// (yes or no: clap or shadow for 1-9 s, followed by its yes step and its no step,
+// Z for nothing). A yes or no sends PICK,Y or PICK,N, and its sides no STEP lines.
 // The robot runs loops the same way Code Quest does, so the n-th STEP line it
 // sends is the n-th piece Code Quest runs (waitItem).
 // A robot whose Bluetooth menu is set to Locked answers HELLO with lock=wait:
@@ -44,7 +48,7 @@
   let waiters = [];
   // Progress of the run started last: the highest STEP seen, and whether it ended.
   // count is how many STEP lines have come (for runs of steps).
-  let progress = { step: -1, count: 0, pauses: 0, ended: false };
+  let progress = { step: -1, count: 0, pauses: 0, picks: [], ended: false };
   // While a Locked robot waits for its Play press: { name } of that robot.
   let waiting = null;
   // The last ERR line, so an upload can tell a step the robot refused.
@@ -75,6 +79,7 @@
       const [kind, arg] = args;
       if (kind === 'STEP') { progress.step = Math.max(progress.step, Number(arg)); progress.count++; }
       if (kind === 'PAUSE') progress.pauses++;
+      if (kind === 'PICK') progress.picks.push(arg === 'Y');
       if (kind === 'ERR') lastErr = line;
       // An error (such as ERR,BUSY when a settings menu is open) means nothing will run.
       if (kind === 'DONE' || kind === 'STOPPED' || kind === 'ERR') progress.ended = true;
@@ -234,7 +239,7 @@
     for (let i = 0; i < letters.length; i += ADD_CHUNK) await send('ADD,' + letters.slice(i, i + ADD_CHUNK));
     const ok = await request('END,' + letters.length, (l) => l.startsWith('OK,') || l.startsWith('ERR'));
     if (ok.startsWith('ERR')) throw new Error(ok);
-    progress = { step: -1, count: 0, pauses: 0, ended: false };
+    progress = { step: -1, count: 0, pauses: 0, picks: [], ended: false };
     await send('RUN');
     return letters.length;
   }
@@ -261,7 +266,7 @@
       throw lastErr ? new Error(lastErr) : e;
     }
     if (ok.startsWith('ERR')) throw new Error(ok);
-    progress = { step: -1, count: 0, pauses: 0, ended: false };
+    progress = { step: -1, count: 0, pauses: 0, picks: [], ended: false };
     await send(step ? 'RUN,STEP' : 'RUN');
     return steps.length;
   }
@@ -277,6 +282,22 @@
   function waitPause(k, timeoutMs = 8000) {
     if (!connected() || progress.pauses > k || progress.ended) return Promise.resolve();
     return waitFor(() => progress.pauses > k || progress.ended || !connected(), timeoutMs);
+  }
+
+  // Resolves once the robot is done with the k-th piece (it started the
+  // next one, paused after it in step mode, or ended), or after timeoutMs.
+  function waitItemDone(k, timeoutMs = 8000) {
+    const done = () => progress.count > k + 1 || progress.pauses > k || progress.ended || !connected();
+    return done() ? Promise.resolve() : waitFor(done, timeoutMs);
+  }
+
+  // The n-th yes or no of the run (counting from 0): true (yes), false (no),
+  // or null if the run ended (or timeoutMs passed) before it picked.
+  async function waitPick(n, timeoutMs = 8000) {
+    if (progress.picks.length <= n && !progress.ended && connected()) {
+      await waitFor(() => progress.picks.length > n || progress.ended || !connected(), timeoutMs).catch(() => {});
+    }
+    return progress.picks.length > n ? progress.picks[n] : null;
   }
 
   function waitStep(i, timeoutMs = 8000) {
@@ -317,6 +338,8 @@
     waitStep,
     waitItem,
     waitPause,
+    waitItemDone,
+    waitPick,
     get ended() { return progress.ended; },
     waitDone,
     on(type, fn) { listeners[type].push(fn); },

@@ -40,6 +40,8 @@ function fakeRobot({ mode = 'open', answer = 'play', firmware = 'new' } = {}) {
     if (robot.at >= robot.steps.length) { say('DONE'); return; }
     const i = robot.at++;
     say('STEP,' + i);
+    // A yes or no: its two sides run inside it (this one always hears).
+    if (robot.steps[i][0] === 'Q') { robot.at += 2; say('PICK,' + (robot.pick || 'Y')); }
     if (robot.stepMode && robot.at < robot.steps.length) setTimeout(() => { robot.paused = true; say('PAUSE,' + i); }, 5);
     else setTimeout(robot.next, 5);
   };
@@ -47,7 +49,7 @@ function fakeRobot({ mode = 'open', answer = 'play', firmware = 'new' } = {}) {
     robot.got.push(line);
     const cmd = line.split(',')[0];
     if (cmd === 'HELLO') {
-      let hello = firmware === 'steps' ? 'ROVERSA,fw=3.3.0,proto=2,cmdmax=64,movemax=100,caps=prog+steps' : 'ROVERSA,fw=3.2.0,proto=1,cmdmax=64,caps=prog';
+      let hello = firmware === 'steps' ? 'ROVERSA,fw=3.3.0,proto=2,cmdmax=64,movemax=100,caps=prog+steps+tune+clap+shadow+choice' : 'ROVERSA,fw=3.2.0,proto=1,cmdmax=64,caps=prog';
       if (firmware !== 'old') hello += '+lock,name=KAT,mode=' + (robot.mode === 'locked' ? 'locked' : 'open') + ',lock=' + (robot.waiting ? 'wait' : 'ok');
       say(hello);
     } else if (cmd === 'STOP') say('STOPPED');
@@ -56,7 +58,7 @@ function fakeRobot({ mode = 'open', answer = 'play', firmware = 'new' } = {}) {
     else if (cmd === 'S' && firmware === 'steps') {
       const step = line.slice(2);
       if (robot.bad) return;
-      if (!/^([FBLRE][1-9]?|O[2-9]?|N|X|W[1-9]?|S(beep|giggle|happy|hello|mysterious|sad|slide|soaring|spring|twinkle|yawn)(,[1-9])?|P[0-9A-F]{7})$/.test(step)) { robot.bad = true; say('ERR,BAD,' + robot.steps.length); return; }
+      if (!/^([FBLRE][1-9]?|O[2-9]?|N|X|W[1-9]?|S(beep|giggle|happy|hello|mysterious|sad|slide|soaring|spring|twinkle|yawn)(,[1-9])?|P[0-9A-F]{7}|T[0-7]{1,8}|[CH][0-9]{1,2}|Q[CH][1-9]|Z)$/.test(step)) { robot.bad = true; say('ERR,BAD,' + robot.steps.length); return; }
       robot.steps.push(step);
     } else if (cmd === 'END') { if (!robot.bad) say('OK,' + line.split(',')[1]); }
     else if (cmd === 'RUN' && robot.paused) { robot.stepMode = false; robot.paused = false; robot.next(); }
@@ -192,6 +194,16 @@ async function connectCase(opts, during) {
   c.R.resume();
   await c.R.waitDone(500);
   check(c.R.ended && c.robot.sent.includes('STEP,2'), 'Step mode: RUN while paused carries on to the end');
+
+  c = await connectCase({ firmware: 'steps' });
+  const hb = R0.parseHello(c.robot.sent.find((l) => l.startsWith('ROVERSA')), 'x');
+  check(['tune', 'clap', 'shadow', 'choice'].every((k) => hb.caps.includes(k)), 'Stage B: HELLO lists tune, clap, shadow and choice');
+  await c.R.runSteps(['T0247', 'C30', 'QH4', 'F1', 'Z', 'X']);
+  check(c.robot.got.filter((l) => l.startsWith('S,')).join(' ') === 'S,T0247 S,C30 S,QH4 S,F1 S,Z S,X', 'Stage B: tune, clap wait and a yes or no with its two sides go up as steps');
+  check(await c.R.waitPick(0, 1000) === true, 'Stage B: waitPick reads PICK,Y');
+  await c.R.waitDone(1000);
+  check(c.R.ended && !c.robot.sent.includes('STEP,3') && c.robot.sent.includes('STEP,5'), 'Stage B: a yes or no\'s sides get no STEP lines of their own');
+  check(await c.R.waitPick(1, 200) === null, 'Stage B: waitPick gives null when the run ends without another pick');
 
   let noSteps = null;
   c = await connectCase({ firmware: 'new' });

@@ -201,7 +201,11 @@ edited, and the microphone and camera buttons go away, because the real
 robot's own floor and sensors count. ▶| uses the robot's step mode: it pauses
 after each piece until the next ▶|, and ▶ carries on without pausing. Which
 pieces a robot can run comes from the capabilities in its HELLO reply
-(`steps` in firmware 3.3.0 covers Levels 1 and 2; see roversa-firmware #43).
+(`steps` in firmware 3.3.0 covers Levels 1 and 2; `tune`, `clap`, `shadow`
+and `choice` cover Make a tune, Wait for clap / shadow and Yes or no; see
+roversa-firmware #43). The robot listens with its own microphone and light
+sensor; for a Yes or no it says which side it picked (`PICK,Y` / `PICK,N`)
+and the screen shows that side.
 Pieces and levels it can't run are dimmed with a **?** badge, and ▶ then
 offers to run on the screen only or to take those pieces out. A robot on
 firmware 3.2 can still run moves (sent as letters), but not step mode.
