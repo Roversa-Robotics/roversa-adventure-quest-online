@@ -1633,6 +1633,14 @@
     return bad;
   }
 
+  // How many of the robot's program slots (cmdmax in its HELLO) the
+  // algorithm and bump rule take. Firmware 3.2 keeps one letter per move,
+  // so F9 takes 9; newer firmware one slot per step, and a yes/no piece 3.
+  function robotSize(list) {
+    if (!ROBOT.info.caps.includes('steps')) return list.reduce((n, p) => n + (p.n || 1), 0);
+    return list.flatMap(robotSteps).length + (bumpOn() && state.bump.length ? state.bump.length : 0);
+  }
+
   const robotNoteEl = $('#code-robot-note');
   function robotNote(text, kind) {
     robotNoteEl.hidden = !text;
@@ -1643,7 +1651,7 @@
 
   // The robot can't run some pieces: the bug signal over them, and a
   // pop-up for the teacher: run on the screen only, or take them out.
-  function refuse(bad, stepping) {
+  function refuse(bad, stepping, why) {
     hmm();
     renderAll();
     bad.forEach(({ row, i }) => {
@@ -1654,7 +1662,7 @@
     popBox.innerHTML = '<h3 class="code-pop-h">?</h3><p class="code-pop-text"></p><div class="code-pop-acts code-pop-wide">' +
       '<button class="btn blue code-screen-only" type="button"></button>' +
       (bad.length ? '<button class="btn gray code-take-out" type="button"></button>' : '') + '</div>';
-    popBox.querySelector('.code-pop-text').textContent = tr(bad.length ? 'code.robot.update' : 'code.robot.stepUpdate', { name });
+    popBox.querySelector('.code-pop-text').textContent = tr(why || (bad.length ? 'code.robot.update' : 'code.robot.stepUpdate'), { name });
     popBox.querySelector('.code-screen-only').textContent = tr('code.robot.screenOnly');
     pop.hidden = false;
     popClose = () => { pop.hidden = true; popClose = null; renderAll(); };
@@ -1774,6 +1782,7 @@
       const bad = unsupported();
       // Step mode needs firmware that can pause after each piece.
       if (bad.length || (stepping && !ROBOT.info.caps.includes('steps'))) { refuse(bad, stepping); return; }
+      if (robotSize(list) > ROBOT.info.maxSteps) { refuse([], stepping, 'code.robot.tooLong'); return; }
       run = { starting: true };
       real = await sendToRobot(list, stepping);
       run = null;
