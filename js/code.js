@@ -1624,7 +1624,7 @@
 
   // ---------- Algorithms as text (the ?test panel, js/code-tests.js) ----------
   // One line in the robot's step codes (roversa-firmware #46), with names
-  // for pictures and sounds: "F3 R1 F1", "O3 Pheart W1 PheartSmall W1 N",
+  // for pictures and sounds, and drawings as MakeCode's grid: "F3 R1 F1", "O3 Pheart W1 PheartSmall W1 N",
   // "QC20 F1 E1" (yes or no: clap, yes side, no side, Z for nothing).
   // Everything after "|" is the bump rule: "F3 E1 | B1 Sgiggle".
   // A count of 1 can be left out, and so can a sound's ",1".
@@ -1655,6 +1655,10 @@
       return level === 1 && snd === 'beep' ? { t: 'BEEP', n } : { t: 'SOUND', snd, n };
     }
     if (op === 'P') {
+      // A drawing as MakeCode's show leds grid, rows split by "/"
+      // (P.#.#./#####/#####/.###./..#..), or as 7 hex digits (the robot's code).
+      const rows = rest.split('/');
+      if (rows.length === 5 && rows.every((r) => /^[#.]{5}$/.test(r))) return { t: 'DRAW', draw: rows };
       if (/^[0-9A-F]{7}$/i.test(rest) && parseInt(rest, 16) < 1 << 25) return { t: 'DRAW', draw: hexRows(rest) };
       return { t: 'LOOK', pic: need(findId(PICTURE_IDS.filter((id) => !/^(CLAP|SHADOW|BUMP)$/.test(id)), rest)) };
     }
@@ -1707,6 +1711,7 @@
   function pieceText(p) {
     if (!p) return 'Z';
     if (p.t === 'LOOK') return 'P' + p.pic;
+    if (p.t === 'DRAW') return 'P' + (p.draw || BLANK).join('/');
     if (p.t === 'SOUND' && p.snd === 'beep') return 'E' + (p.n || 1);
     if (p.t === 'SOUND') return 'S' + p.snd + ((p.n || 1) > 1 ? ',' + p.n : '');
     return robotStep(p);

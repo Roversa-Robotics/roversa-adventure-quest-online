@@ -18,7 +18,7 @@
     { n: 9, name: '100-move cap', text: 'O9 L9 R9 N', expect: 'After 100 turns, ? + hmm on the robot and the screen. (Long run.)' },
     { n: 10, name: 'Keypad Stop during a run', text: 'W9', expect: 'Press Stop on the keypad: stops at once with the Stop sound (no clear-and-target icon); the app stops too.' },
     { n: 11, name: 'Make a tune', text: 'T02457', expect: 'Five rising notes (C E F G A), the same as the editor\u2019s Listen. The lights don\u2019t change.' },
-    { n: 12, name: 'Draw a picture', text: 'P1F211DF F1', expect: 'The drawing (a T on a stand) is on the robot\u2019s lights while it drives.' },
+    { n: 12, name: 'Draw a picture', text: 'P#####/..#../..#../.###./##### F1', expect: 'The drawing (a T on a stand) is on the robot\u2019s lights while it drives.' },
     { n: 13, name: 'Wait for clap', text: 'C20 E1', expect: 'Clap animation, mic light on. Clap from ~1 m: beeps, mic light off. Talking or tapping: keeps waiting. Quiet: after 20 s, ? + hmm and "gave up".' },
     { n: 14, name: 'Wait for shadow', text: 'H20 E1', expect: 'Wait a second, then cover the robot\u2019s LED screen with a hand: it beeps. Try bright and dim spots.' },
     { n: 15, name: 'Picture comes back', text: 'Pheart C20', expect: 'Clap: the heart is back after the animation.' },
