@@ -755,6 +755,14 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 .code-robot-note { color: var(--text, #fff); }
 .code-robot-note.good { color: #7be08a; }
 .code-robot-note.bad { color: #ff8a80; }
+/* The ?test panel (js/code-tests.js). */
+.code-test { margin-top: 10px; padding: 8px; border: 2px dashed rgba(255, 255, 255, 0.3); border-radius: 8px; display: grid; gap: 6px; }
+.code-test-row { display: flex; gap: 6px; align-items: center; }
+.code-test-pick, .code-test-text { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 6px; border: 2px solid var(--edge); background: var(--bg); color: var(--text, #fff); }
+.code-test-text { font-family: ui-monospace, Menlo, monospace; }
+.code-test .btn { padding: 6px 12px; font-size: 13px; }
+.code-test-expect, .code-test-err { margin: 0; font-size: 13px; line-height: 1.35; }
+.code-test-err { color: #ff8a80; font-weight: 700; }
 /* Pieces (and levels) the connected robot can't run: dimmed, with a "?" badge. */
 .cpiece.nobot, .code-lv.nobot { position: relative; }
 .cpiece.nobot > svg { opacity: 0.45; filter: grayscale(0.6); }

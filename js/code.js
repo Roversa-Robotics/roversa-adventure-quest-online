@@ -1622,6 +1622,115 @@
     return ['Q' + (p.sensor === 'SHADOW' ? 'H' : 'C') + (p.limit || 20), side(p.yes), side(p.no)];
   }
 
+  // ---------- Algorithms as text (the ?test panel, js/code-tests.js) ----------
+  // One line in the robot's step codes (roversa-firmware #46), with names
+  // for pictures and sounds: "F3 R1 F1", "O3 Pheart W1 PheartSmall W1 N",
+  // "QC20 F1 E1" (yes or no: clap, yes side, no side, Z for nothing).
+  // Everything after "|" is the bump rule: "F3 E1 | B1 Sgiggle".
+  // A count of 1 can be left out, and so can a sound's ",1".
+  const findId = (ids, name) => ids.find((id) => id.toLowerCase() === name.toLowerCase());
+  const hexRows = (h) => parseInt(h, 16).toString(2).padStart(25, '0').replace(/1/g, '#').replace(/0/g, '.').match(/.{5}/g);
+  function pieceFromText(tok, level) {
+    const m = /^([A-Z])(.*)$/i.exec(tok);
+    if (!m) return null;
+    const op = m[1].toUpperCase(), rest = m[2];
+    const num = (lo, hi, dflt) => {
+      if (rest === '' && dflt != null) return dflt;
+      const n = /^\d{1,2}$/.test(rest) ? Number(rest) : NaN;
+      return n >= lo && n <= hi ? n : null;
+    };
+    const need = (v) => { if (v == null) throw new Error(tr('code.test.bad', { tok })); return v; };
+    if (MOVES.includes(op)) return { t: op, n: need(num(1, 9, 1)) };
+    // Beep is its own piece at Level 1 and one of the sounds after that.
+    if (op === 'E') return level === 1 ? { t: 'BEEP', n: need(num(1, 9, 1)) } : { t: 'SOUND', snd: 'beep', n: need(num(1, 9, 1)) };
+    if (op === 'O') return { t: 'LOOP', n: need(num(2, 9)) };
+    if (op === 'N' && !rest) return { t: 'END' };
+    if (op === 'W') return { t: 'WAIT', n: need(num(1, 9)) };
+    if (op === 'X' && !rest) return { t: 'STOP' };
+    if (op === 'Z' && !rest) return { t: 'Z' };
+    if (op === 'S') {
+      const [name, times] = rest.split(',');
+      const snd = need(findId(SOUND_IDS, name || ''));
+      const n = need(times == null ? 1 : /^[1-9]$/.test(times) ? Number(times) : null);
+      return level === 1 && snd === 'beep' ? { t: 'BEEP', n } : { t: 'SOUND', snd, n };
+    }
+    if (op === 'P') {
+      if (/^[0-9A-F]{7}$/i.test(rest) && parseInt(rest, 16) < 1 << 25) return { t: 'DRAW', draw: hexRows(rest) };
+      return { t: 'LOOK', pic: need(findId(PICTURE_IDS.filter((id) => !/^(CLAP|SHADOW|BUMP)$/.test(id)), rest)) };
+    }
+    if (op === 'T') return { t: 'MUSIC', notes: need(/^[0-7]{1,8}$/.test(rest) ? rest.split('').map(Number) : null) };
+    if (op === 'C' || op === 'H') return { t: op === 'C' ? 'CLAP' : 'SHADOW', limit: need(num(1, 30)) };
+    if (op === 'Q') {
+      const q = /^([CH])(\d{1,2})$/i.exec(rest);
+      const limit = q && Number(q[2]) >= 1 && Number(q[2]) <= 30 ? Number(q[2]) : null;
+      need(limit);
+      return { t: 'IF', sensor: q[1].toUpperCase() === 'H' ? 'SHADOW' : 'CLAP', limit };
+    }
+    throw new Error(tr('code.test.bad', { tok }));
+  }
+  // Text -> { level, main, bump }. The level is the lowest one that has
+  // every piece used. Throws an Error with a message to show.
+  function fromText(text) {
+    const [mainText, ruleText] = String(text).split('|');
+    const toks = (t) => (t || '').trim().split(/[\s;]+/).filter(Boolean);
+    const levelFor = (list) => list.reduce((lv, p) => Math.max(lv, levelOf(p.t === 'SOUND' && p.snd === 'beep' ? 'BEEP' : p.t) || 1), 1);
+    const read = (tokList, lv) => {
+      const out = [];
+      for (let i = 0; i < tokList.length; i++) {
+        const p = pieceFromText(tokList[i], lv);
+        if (p.t === 'Z') throw new Error(tr('code.test.bad', { tok: tokList[i] }));
+        if (p.t === 'IF') {
+          const side = () => {
+            const tok = tokList[++i];
+            if (tok == null) throw new Error(tr('code.test.sides'));
+            const q = pieceFromText(tok, lv);
+            if (q.t === 'Z') return null;
+            if (!['F', 'B', 'L', 'R', 'SOUND', 'LOOK', 'STOP'].includes(q.t)) throw new Error(tr('code.test.sides'));
+            return q;
+          };
+          p.yes = side();
+          p.no = side();
+        }
+        out.push(p);
+      }
+      return out;
+    };
+    // Read once to find the level, then again so Beep comes out right.
+    const rule = ruleText == null ? null : toks(ruleText);
+    const level = rule ? 4 : levelFor(read(toks(mainText), 2));
+    const main = read(toks(mainText), level);
+    const bump = rule ? read(rule, level) : null;
+    if (bump && bump.some((p) => !SIMPLE.includes(p.t))) throw new Error(tr('code.bug.bumpOnly'));
+    if (main.length + (bump ? bump.length : 0) > MAX_PIECES) throw new Error(tr('code.bug.full'));
+    return { level, main, bump };
+  }
+  function pieceText(p) {
+    if (!p) return 'Z';
+    if (p.t === 'LOOK') return 'P' + p.pic;
+    if (p.t === 'SOUND' && p.snd === 'beep') return 'E' + (p.n || 1);
+    if (p.t === 'SOUND') return 'S' + p.snd + ((p.n || 1) > 1 ? ',' + p.n : '');
+    return robotStep(p);
+  }
+  // The level's algorithm (and bump rule) as text.
+  function toText() {
+    const main = prog().map((p) => (p.t === 'IF' ? ['Q' + (p.sensor === 'SHADOW' ? 'H' : 'C') + (p.limit || 20), pieceText(p.yes), pieceText(p.no)].join(' ') : pieceText(p))).join(' ');
+    return bumpOn() ? main + ' | ' + state.bump.map(pieceText).join(' ') : main;
+  }
+  // Puts an algorithm from text on the screen, at its level.
+  function loadText(text) {
+    if (run) throw new Error(tr('code.test.busy'));
+    const got = fromText(text);
+    state.level = got.level;
+    state.programs[got.level] = got.main;
+    if (got.level >= 4) state.bump = got.bump;
+    target = 'main';
+    save();
+    resetRobot();
+    clearMarks();
+    renderAll();
+    return got;
+  }
+
   // The pieces in the algorithm (and bump rule) that the robot can't run.
   function unsupported() {
     const bad = [];
@@ -1928,5 +2037,5 @@
   if (screen.classList.contains('active')) { resetRobot(); renderAll(); }
 
   // For tests.
-  globalThis.RoversaCode = { plan, moveTotal, loopEnd, insideLoop, newPiece, upgrade, state, robot };
+  globalThis.RoversaCode = { plan, moveTotal, loopEnd, insideLoop, newPiece, upgrade, state, robot, fromText, toText, loadText };
 })();
