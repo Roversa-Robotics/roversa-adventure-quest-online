@@ -48,7 +48,10 @@ Once installed (or after one visit), it also works offline.
     pictures, including blank and pairs for animations, like a big and a small
     heart for a heartbeat). The sounds are the micro:bit V2's built-in sounds
     (giggle, happy, hello, mysterious, sad, slide, soaring, spring, twinkle,
-    yawn) plus Beep, so the robot can play them too.
+    yawn) plus Beep, so the robot can play them too. The screen makes them
+    the way the micro:bit does (`js/microbit-sounds.js`, a copy of CODAL's
+    sound synthesizer), so they sound alike; `node tools/check-sounds.js`
+    checks it.
   - Level 3 adds Wait for clap and Wait for shadow (each with a time limit),
     Make a tune and Draw a picture, plus the map settings.
   - Level 4 adds When Roversa bumps, Yes or no and Stop (in the bump rule, Stop
@@ -189,6 +192,26 @@ ran, and GO and STEP carry on from there, so adding a Turn Left and pressing GO
 runs just that piece. Drag the marker back (or use the arrow keys on it) to run
 pieces again from that point. Without a robot connected, only Roversa on the screen drives.
 Adventures and Dice Quest never drive the real robot.
+
+**Code Quest** connects with the Bluetooth button in its header. With a robot
+connected, the robot runs the algorithm and the screen follows it: the robot
+sends a line as it starts each piece (round by round in loops), and Roversa on
+the screen waits for it. The map then has no obstacles or walls and can't be
+edited, and the microphone and camera buttons go away, because the real
+robot's own floor and sensors count. ▶| uses the robot's step mode: it pauses
+after each piece until the next ▶|, and ▶ carries on without pausing. Which
+pieces a robot can run comes from the capabilities in its HELLO reply
+(`steps` in firmware 3.3.0 covers Levels 1 and 2; `tune`, `clap`, `shadow`
+and `choice` cover Make a tune, Wait for clap / shadow and Yes or no; see
+roversa-firmware #43). The robot listens with its own microphone and light
+sensor; for a Yes or no it says which side it picked (`PICK,Y` / `PICK,N`)
+and the screen shows that side. With `bumprule` the bump rule goes up as `BUMP,<step>`
+lines; when the robot bumps it sends `BUMP`, `BSTEP,<k>` for each rule piece
+and `BACK`, and the screen wiggles and runs the rule along with it.
+Pieces and levels it can't run are dimmed with a **?** badge, and ▶ then
+offers to run on the screen only or to take those pieces out. A robot on
+firmware 3.2 can still run moves (sent as letters), but not step mode.
+`node tools/check-robot.js` checks the protocol against a pretend robot.
 
 The robot needs Roversa firmware 3.2.0 or later, which speaks this protocol
 over the Bluetooth UART service. Each message is one line. The app's lines are

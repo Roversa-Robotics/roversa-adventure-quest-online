@@ -14,6 +14,7 @@
   const I18N = globalThis.RoversaI18n;
   const G = globalThis.RoversaGame;
   const E = globalThis.RoversaEngine;
+  const ROBOT = globalThis.RoversaRobot;
   const tr = I18N.tr;
   const $ = (sel) => document.querySelector(sel);
   const screen = $('#screen-code');
@@ -46,6 +47,23 @@
   // Pieces that can go in the bump rule: one simple action each.
   const SIMPLE = ['F', 'B', 'L', 'R', 'BEEP', 'SOUND', 'LOOK', 'DRAW', 'MUSIC', 'WAIT', 'STOP'];
 
+  // ---------- A real Roversa (Bluetooth, js/robot.js) ----------
+  // A connected robot runs the algorithm and the screen follows it. Which
+  // pieces it can run comes from the capabilities in its HELLO reply
+  // (roversa-firmware #43): "steps" covers Levels 1 and 2; the rest need a
+  // capability of their own. A robot without "steps" (firmware 3.2) can
+  // only drive moves.
+  const linked = () => Boolean(ROBOT && ROBOT.connected && ROBOT.info);
+  const NEEDS = { MUSIC: 'tune', CLAP: 'clap', SHADOW: 'shadow', IF: 'choice', BUMP: 'bumprule' };
+  function robotCan(p) {
+    if (!p || !linked()) return true;
+    const caps = ROBOT.info.caps;
+    if (!caps.includes('steps')) return MOVES.includes(p.t);
+    if (NEEDS[p.t] && !caps.includes(NEEDS[p.t])) return false;
+    if (p.t === 'IF') return caps.includes(p.sensor === 'SHADOW' ? 'shadow' : 'clap') && robotCan(p.yes) && robotCan(p.no);
+    return true;
+  }
+
   const TEAL = ['#1f9d8a', '#0b5449'];
   const PINK = ['#e0457b', '#8a1f45'];
   const SKY = ['#2c9be0', '#145a87'];
@@ -71,10 +89,10 @@
     LOOP: { key: 'n', values: [2, 3, 4, 5, 6, 7, 8, 9], start: 2 },
     WAIT: { key: 'n', values: NINE, start: 1 },
     // Sensors give up after this many seconds (at most 30, as on the robot).
-    CLAP: { key: 'limit', values: [5, 10, 15, 20, 25, 30], start: 30 },
-    SHADOW: { key: 'limit', values: [5, 10, 15, 20, 25, 30], start: 30 },
+    CLAP: { key: 'limit', values: [5, 10, 15, 20, 25, 30], start: 20 },
+    SHADOW: { key: 'limit', values: [5, 10, 15, 20, 25, 30], start: 20 },
     // A yes/no choice listens this many seconds.
-    IF: { key: 'limit', values: [2, 3, 4, 5, 6, 7, 8, 9], start: 4 },
+    IF: { key: 'limit', values: [5, 10, 15, 20, 25, 30], start: 20 },
   };
 
   // The robot's 5x5 pictures. '#' is a light that is on. Some come in pairs
@@ -114,22 +132,24 @@
 
   // Sounds: the micro:bit V2's built-in sounds (giggle, happy, hello,
   // mysterious, sad, slide, soaring, spring, twinkle, yawn) plus a beep, so
-  // what plays here can play on the robot too. These are close copies made
-  // from tones; emoji stand in for 8-bit icons for now.
+  // what plays here can play on the robot too. js/microbit-sounds.js makes the
+  // built-in ones the way the micro:bit does; the beep is the robot's plain
+  // 880 Hz beep. Emoji stand in for 8-bit icons for now.
   const NOTE = [523, 587, 659, 698, 784, 880, 988, 1047]; // C D E F G A B C
   const SOUNDS = {
     beep: { icon: '\u{1F514}', notes: [[880, 0.3]], type: 'square', vol: 0.09 },
-    giggle: { icon: '\u{1F606}', notes: [[1100, 0.05], [1450, 0.05], [1150, 0.05], [1500, 0.05], [1200, 0.05], [1600, 0.08]], type: 'square', vol: 0.06 },
-    happy: { icon: '\u{1F60A}', notes: [[523, 0.08], [659, 0.08], [784, 0.08], [1047, 0.18]], type: 'triangle', vol: 0.16 },
-    hello: { icon: '\u{1F44B}', notes: [[500, 0.03], [567, 0.03], [633, 0.03], [700, 0.03], [0, 0.04], [600, 0.035], [680, 0.035], [760, 0.035], [840, 0.035], [920, 0.035], [1000, 0.035]], type: 'triangle', vol: 0.16 },
-    mysterious: { icon: '\u{1F52E}', notes: [[330, 0.22], [311, 0.22], [370, 0.22], [294, 0.4]], type: 'triangle', vol: 0.16 },
-    sad: { icon: '\u{1F622}', notes: [[700, 0.08], [650, 0.08], [600, 0.08], [550, 0.08], [500, 0.08], [450, 0.08], [400, 0.08], [350, 0.08]], type: 'triangle', vol: 0.16 },
-    slide: { icon: '\u{1F3A2}', notes: [[1300, 0.035], [1209, 0.035], [1118, 0.035], [1027, 0.035], [936, 0.035], [845, 0.035], [755, 0.035], [664, 0.035], [573, 0.035], [482, 0.035], [391, 0.035], [300, 0.035]], type: 'square', vol: 0.05 },
-    soaring: { icon: '\u{1F680}', notes: [[300, 0.045], [387, 0.045], [473, 0.045], [560, 0.045], [647, 0.045], [733, 0.045], [820, 0.045], [907, 0.045], [993, 0.045], [1080, 0.045], [1167, 0.045], [1253, 0.045], [1340, 0.045], [1427, 0.045], [1513, 0.045], [1600, 0.045]], type: 'sine', vol: 0.2 },
-    spring: { icon: '\u{1F998}', notes: [[300, 0.025], [450, 0.025], [600, 0.025], [750, 0.025], [900, 0.025], [900, 0.025], [750, 0.025], [600, 0.025], [450, 0.025], [300, 0.025], [300, 0.025], [433, 0.025], [567, 0.025], [700, 0.025], [700, 0.025], [567, 0.025], [433, 0.025], [300, 0.025]], type: 'square', vol: 0.05 },
-    twinkle: { icon: '\u2728', notes: [[1568, 0.07], [2093, 0.07], [1760, 0.07], [2349, 0.07], [1976, 0.07], [2637, 0.12]], type: 'sine', vol: 0.14 },
-    yawn: { icon: '\u{1F971}', notes: [[500, 0.08], [533, 0.08], [567, 0.08], [600, 0.08], [600, 0.09], [550, 0.09], [500, 0.09], [450, 0.09], [400, 0.09], [350, 0.09], [300, 0.09], [250, 0.09]], type: 'sine', vol: 0.2 },
+    giggle: { icon: '\u{1F606}' },
+    happy: { icon: '\u{1F60A}' },
+    hello: { icon: '\u{1F44B}' },
+    mysterious: { icon: '\u{1F52E}' },
+    sad: { icon: '\u{1F622}' },
+    slide: { icon: '\u{1F3A2}' },
+    soaring: { icon: '\u{1F680}' },
+    spring: { icon: '\u{1F998}' },
+    twinkle: { icon: '\u2728' },
+    yawn: { icon: '\u{1F971}' },
   };
+  const MB_VOL = 0.2; // loudness of the built-in sounds next to the beep
   // Sounds of the first prototype, before they matched the micro:bit.
   const OLD_SOUNDS = { party: 'happy', siren: 'soaring', dog: 'giggle', sleep: 'yawn', curious: 'mysterious' };
   const SOUND_IDS = Object.keys(SOUNDS);
@@ -141,6 +161,20 @@
     return notes.reduce((t, n) => t + n[1], 0) * 1000;
   }
   const sfx = AUDIO.sfx;
+
+  // Plays one of SOUNDS once; gives its length in ms. A new sound cuts off
+  // one still playing (stopSound does too).
+  let soundOff = () => {};
+  function stopSound() { soundOff(); soundOff = () => {}; }
+  function playOne(id) {
+    const s = SOUNDS[id] || SOUNDS.happy;
+    stopSound();
+    if (s.notes) return playNotes(s.notes, s.type, s.vol);
+    const r = globalThis.MicrobitSounds && globalThis.MicrobitSounds.render(SOUNDS[id] ? id : 'happy');
+    if (!r) return 0;
+    soundOff = AUDIO.playSamples(r.samples, r.rate, MB_VOL);
+    return (r.samples.length / r.rate) * 1000;
+  }
 
   // Pictures on the pieces.
   const spk = '<polygon points="29,18 35,18 44,9 44,39 35,30 29,30"/>';
@@ -224,7 +258,7 @@
     if (p.t === 'WAIT') return tr('code.secs', { name, n: p.n });
     if (p.t === 'SOUND') return (p.n > 1 ? tr('code.times', { name, n: p.n }) : name) + ': ' + tr('code.snd.' + p.snd);
     if (p.t === 'LOOK') return name + ': ' + tr('code.pic.' + p.pic);
-    if (p.t === 'CLAP' || p.t === 'SHADOW') return name + ', ' + tr('code.upTo', { n: p.limit || 30 });
+    if (p.t === 'CLAP' || p.t === 'SHADOW') return name + ', ' + tr('code.upTo', { n: p.limit || 20 });
     if (p.t === 'IF') return tr('code.ifSays', { sensor: tr('code.p.' + p.sensor), yes: p.yes ? pieceName(p.yes) : tr('code.nothing'), no: p.no ? pieceName(p.no) : tr('code.nothing') });
     return name;
   }
@@ -346,6 +380,9 @@
       if (!p) return;
       if (p.t === 'SOUND' && !SOUNDS[p.snd]) p.snd = OLD_SOUNDS[p.snd] || 'happy';
       if (p.t === 'IF') { fix(p.yes); fix(p.no); }
+      // Yes or no used to listen 2-9 s; it now takes 5-30 s like the waits.
+      if (p.t === 'IF' && p.limit < 5) p.limit = 5;
+      if (p.t === 'IF' && p.limit % 5) p.limit = Math.round(p.limit / 5) * 5;
     };
     Object.values(state.programs).forEach((list) => (list || []).forEach(fix));
     (state.bump || []).forEach(fix);
@@ -387,7 +424,10 @@
   let bubble = null; // '?' over Roversa after a bug
   let cam = null;
   let view = null; // the board's transform, for taps
-  const obstacleAt = (x, y) => state.map.obstacles[x + ',' + y];
+  // With a real Roversa connected, the robot's own floor counts: the map has
+  // no obstacles or walls on the screen and can't be edited (it follows the robot).
+  const obstacleAt = (x, y) => (linked() ? undefined : state.map.obstacles[x + ',' + y]);
+  const walls = () => state.map.walls && !linked();
   const inMap = (x, y) => { const [w, h] = mapSize(); return x >= 0 && y >= 0 && x < w && y < h; };
 
   function sizeBoard() {
@@ -406,7 +446,7 @@
   function camTarget() {
     const [w, h] = mapSize();
     let x0 = 0, y0 = 0, x1 = w, y1 = h;
-    if (!state.map.walls) {
+    if (!walls()) {
       route.concat([{ x: robot.rx, y: robot.ry }]).forEach((p) => {
         x0 = Math.min(x0, p.x - 0.5);
         y0 = Math.min(y0, p.y - 0.5);
@@ -442,7 +482,7 @@
     // and the obstacles (each drawn as a square of its own world).
     const left = Math.floor(-ox / k / S) - 1, right = Math.ceil((W - ox) / k / S) + 1;
     const top = Math.floor(-oy / k / S) - 1, bottom = Math.ceil((H - oy) / k / S) + 1;
-    const obs = state.map.obstacles;
+    const obs = linked() ? {} : state.map.obstacles;
     const near = (x, y, w) => (dx, dy) => {
       const o = obs[(x + dx) + ',' + (y + dy)];
       return o && OBSTACLES[o] && OBSTACLES[o][0] === w ? OBSTACLES[o][1] : '.';
@@ -463,7 +503,7 @@
     for (let x = left; x <= right; x++) g.fillRect(x * S - line / 2, top * S, line, (bottom - top) * S);
     for (let y = top; y <= bottom; y++) g.fillRect(left * S, y * S - line / 2, (right - left) * S, line);
     // Walls: brick-red edges, with the outside dimmed.
-    if (state.map.walls) {
+    if (walls()) {
       const [w, h] = mapSize();
       g.fillStyle = 'rgba(14, 16, 36, 0.6)';
       g.fillRect(left * S, top * S, (right - left + 1) * S, -top * S);
@@ -518,7 +558,7 @@
 
   // Tap a square to put an obstacle there, switch it, or take it away (not while running).
   board.addEventListener('click', (e) => {
-    if (run || !view) return;
+    if (run || !view || linked()) return;
     const r = board.getBoundingClientRect();
     const px = ((e.clientX - r.left) / r.width) * board.width, py = ((e.clientY - r.top) / r.height) * board.height;
     const x = Math.floor((px - view.ox) / view.k / S), y = Math.floor((py - view.oy) / view.k / S);
@@ -606,6 +646,8 @@
     el.innerHTML = pieceSvg(p, !row);
     el.setAttribute('aria-label', pieceName(p));
     if (row) { el.dataset.row = row; el.dataset.i = i; }
+    // A piece the connected robot can't run (it needs a firmware update).
+    if (!robotCan(p)) { el.classList.add('nobot'); el.title = tr('code.robot.nobot'); }
     return el;
   }
 
@@ -649,6 +691,8 @@
     if (bumpOn()) {
       const head = pieceEl({ t: 'BUMP' }, 'bumphead', -1);
       head.classList.add('bump-head');
+      // An empty rule doesn't stop the robot running the algorithm.
+      if (!state.bump.length) head.classList.remove('nobot');
       bumpEl.appendChild(head);
       state.bump.forEach((p, i) => bumpEl.appendChild(pieceEl(p, 'bump', i)));
       if (!state.bump.length) {
@@ -710,13 +754,14 @@
     $('#code-map').setAttribute('aria-label', tr('code.map'));
     $('#code-map').setAttribute('title', tr('code.map'));
     $('#code-map').disabled = Boolean(run);
+    $('#code-map').hidden = linked();
     const micTop = $('#code-mic');
-    micTop.hidden = state.level < 3 || !mediaSupported();
+    micTop.hidden = state.level < 3 || !mediaSupported() || linked();
     micTop.innerHTML = icon.mic;
     micTop.setAttribute('aria-label', tr('code.mic'));
     micTop.setAttribute('title', tr('code.mic'));
     const camTop = $('#code-cam');
-    camTop.hidden = state.level < 3 || !mediaSupported();
+    camTop.hidden = state.level < 3 || !mediaSupported() || linked();
     camTop.innerHTML = icon.camera;
     camTop.setAttribute('aria-label', tr('code.cam'));
     camTop.setAttribute('title', tr('code.cam'));
@@ -727,6 +772,8 @@
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
       b.setAttribute('aria-label', tr('code.level', { n: b.dataset.codeLevel }));
+      // A level the connected robot can't fully run.
+      b.classList.toggle('nobot', !piecesFor(Number(b.dataset.codeLevel)).every((t) => robotCan(newPiece(t))));
     });
     board.setAttribute('aria-label', tr('code.board'));
     ledsEl.setAttribute('aria-label', tr('code.leds'));
@@ -1044,8 +1091,7 @@
       const sync = () => body.querySelectorAll('.snd').forEach((b) => b.classList.toggle('on', b.dataset.id === d.snd));
       body.querySelectorAll('.snd').forEach((b) => b.addEventListener('click', () => {
         d.snd = b.dataset.id; sync(); refresh();
-        const s = SOUNDS[d.snd];
-        playNotes(s.notes, s.type, s.vol);
+        playOne(d.snd);
       }));
       sync();
       slider(body, d, fits, refresh, tr('code.howMany'));
@@ -1100,7 +1146,8 @@
       body.innerHTML = '<div class="code-bells">' + BELLS.map((c, k) =>
         '<button class="code-bell" type="button" data-k="' + k + '" style="--bell:' + c + ';height:' + (130 - k * 9) + 'px" aria-label="' + tr('code.note', { n: k + 1 }) + '"></button>').join('') + '</div>' +
         '<div class="code-tune"><div class="code-notes"></div><button class="btn gray code-undo" type="button" aria-label="' + tr('code.undo') + '">' + icon.undo + '</button>' +
-        '<button class="btn pink code-play" type="button" aria-label="' + tr('code.listen') + '">' + icon.go + '</button></div>';
+        '<button class="btn pink code-play" type="button" aria-label="' + tr('code.listen') + '">' + icon.go + '</button>' +
+        '<button class="btn gray code-wipe" type="button">' + icon.eraser + '<span class="code-wipe-word">' + tr('code.wipe') + '</span></button></div>';
       const notesEl = body.querySelector('.code-notes');
       const sync = () => {
         notesEl.innerHTML = d.notes.map((k) => '<i style="background:' + BELLS[k] + '"></i>').join('') + '<i class="empty"></i>'.repeat(8 - d.notes.length);
@@ -1113,6 +1160,8 @@
         sync();
       }));
       body.querySelector('.code-undo').addEventListener('click', () => { d.notes.pop(); sync(); sfx.remove(); });
+      // Like the drawing's eraser: takes out every note to start over.
+      body.querySelector('.code-wipe').addEventListener('click', () => { d.notes = []; sync(); sfx.remove(); });
       body.querySelector('.code-play').addEventListener('click', () => playNotes(d.notes.map((k) => [NOTE[k], 0.3]), 'triangle', 0.2));
       sync();
     } else if (t === 'DRAW') {
@@ -1427,7 +1476,15 @@
 
   async function oneMove(cmd) {
     if (run.moves >= MAX_MOVES) { await bug(tr('code.bug.moves')); return false; }
-    run.moves++;
+    // A real Roversa that reports each move ("moves"): wait until it has
+    // done this one, so the screen stays in step, and bump where it bumped.
+    const real = run.real;
+    if (real && real.moves) {
+      const how = await ROBOT.waitMove(run.moves++, 30000);
+      if (run.stop || how === null) return false;
+      if (how === 'rule') { await followBumps(real); return !run.stop; }
+      if (how === 'bump') { sfx.bump(); await wiggle(); return !run.stop; }
+    } else run.moves++;
     if (cmd === 'L' || cmd === 'R') {
       const d = cmd === 'L' ? -1 : 1;
       robot.dir = (robot.dir + d + 4) % 4;
@@ -1437,7 +1494,7 @@
     }
     const d = cmd === 'F' ? robot.dir : (robot.dir + 2) % 4;
     const nx = robot.x + E.DX[d], ny = robot.y + E.DY[d];
-    if ((state.map.walls && !inMap(nx, ny)) || obstacleAt(nx, ny)) {
+    if ((walls() && !inMap(nx, ny)) || obstacleAt(nx, ny)) {
       await bumped();
       return !run.stop;
     }
@@ -1469,8 +1526,12 @@
     run.bumping = false;
   }
 
-  async function playSound(s, times) {
-    for (let k = 0; k < (times || 1) && !run.stop; k++) await sleep(playNotes(s.notes, s.type, s.vol) + 120);
+  // With a real Roversa connected, the robot plays the sounds and tunes, so
+  // the screen stays quiet (it waits for the robot instead).
+  async function playSound(id, times) {
+    if (run && run.real) return;
+    for (let k = 0; k < (times || 1) && !run.stop; k++) await sleep(playOne(id) + 120);
+    if (run.stop) stopSound();
   }
 
   async function doPiece(p) {
@@ -1481,13 +1542,14 @@
           if (k < p.n - 1) await sleep(PAUSE_MS / 2);
         }
         return;
-      case 'BEEP': await playSound(SOUNDS.beep, p.n); return;
+      case 'BEEP': await playSound('beep', p.n); return;
       // Stop ends the whole program here, like pressing Stop on the robot:
       // in the bump rule it means "after a bump, stop" instead of carrying on.
       case 'STOP': run.stop = true; run.finished = true; return;
-      case 'SOUND': await playSound(SOUNDS[p.snd] || SOUNDS.happy, p.n); return;
+      case 'SOUND': await playSound(p.snd, p.n); return;
       // A tune plays without changing the lights.
       case 'MUSIC':
+        if (run.real) return;
         for (const k of p.notes || []) {
           if (run.stop) return;
           await sleep(playNotes([[NOTE[k], 0.32]], 'triangle', 0.2));
@@ -1499,16 +1561,26 @@
       case 'WAIT': await sleep(p.n * 1000); return;
       case 'CLAP': case 'SHADOW': {
         animateLeds(FRAMES[p.t]);
-        const heard = await waitSensor(p.t, (p.limit || 30) * 1000);
+        // A real Roversa listens with its own sensors: wait until it has.
+        if (run.real) {
+          run.limit = p.limit || 20;
+          await ROBOT.waitItemDone(run.k, run.limit * 1000 + 15000);
+          restoreLeds();
+          return;
+        }
+        const heard = await waitSensor(p.t, (p.limit || 20) * 1000);
         restoreLeds();
-        if (!heard && !run.stop) await bug(tr('code.bug.timeout', { n: p.limit || 30 }));
+        if (!heard && !run.stop) await bug(tr('code.bug.timeout', { n: p.limit || 20 }));
         return;
       }
       case 'IF': {
         animateLeds(FRAMES[p.sensor]);
-        const heard = await waitSensor(p.sensor, (p.limit || 4) * 1000);
+        // A real Roversa listens and says which side it picked (PICK).
+        const heard = run.real
+          ? await ROBOT.waitPick(run.real.picks++, (p.limit || 20) * 1000 + 15000)
+          : await waitSensor(p.sensor, (p.limit || 20) * 1000);
         restoreLeds();
-        if (run.stop) return;
+        if (run.stop || heard === null) return;
         const q = heard ? p.yes : p.no;
         const el = programEl.querySelector('.cpiece[data-row="main"][data-i="' + run.at + '"]');
         const wrap = el && el.parentElement.classList.contains('code-if') ? el.parentElement : null;
@@ -1521,22 +1593,341 @@
     }
   }
 
-  async function start(stepping) {
+  // ---------- Running on a real Roversa ----------
+
+  // A piece as the robot's step (roversa-firmware BleLink.h), or null.
+  const lightsHex = (rows) => parseInt(rows.join('').replace(/#/g, '1').replace(/\./g, '0'), 2).toString(16).toUpperCase().padStart(7, '0');
+  function robotStep(p) {
+    switch (p.t) {
+      case 'F': case 'B': case 'L': case 'R': return p.t + (p.n || 1);
+      case 'BEEP': return 'E' + (p.n || 1);
+      case 'LOOP': return 'O' + p.n;
+      case 'END': return 'N';
+      case 'WAIT': return 'W' + p.n;
+      case 'SOUND': return 'S' + p.snd + ',' + (p.n || 1);
+      case 'LOOK': return 'P' + lightsHex(PICTURES[p.pic] || PICTURES.heart);
+      case 'DRAW': return 'P' + lightsHex(p.draw || BLANK);
+      case 'STOP': return 'X';
+      case 'MUSIC': return p.notes && p.notes.length ? 'T' + p.notes.slice(0, 8).join('') : 'Z';
+      case 'CLAP': return 'C' + (p.limit || 20);
+      case 'SHADOW': return 'H' + (p.limit || 20);
+      default: return null;
+    }
+  }
+  // A piece as its robot steps: a yes or no is three (itself, its yes side
+  // and its no side, Z for nothing).
+  function robotSteps(p) {
+    if (p.t !== 'IF') return [robotStep(p)];
+    const side = (q) => (q ? robotStep(q) : 'Z');
+    return ['Q' + (p.sensor === 'SHADOW' ? 'H' : 'C') + (p.limit || 20), side(p.yes), side(p.no)];
+  }
+
+  // ---------- Algorithms as text (the ?test panel, js/code-tests.js) ----------
+  // One line in the robot's step codes (roversa-firmware #46), with names
+  // for pictures and sounds, and drawings as MakeCode's grid: "F3 R1 F1", "O3 Pheart W1 PheartSmall W1 N",
+  // "QC20 F1 E1" (yes or no: clap, yes side, no side, Z for nothing).
+  // Everything after "|" is the bump rule: "F3 E1 | B1 Sgiggle".
+  // A count of 1 can be left out, and so can a sound's ",1".
+  const findId = (ids, name) => ids.find((id) => id.toLowerCase() === name.toLowerCase());
+  const hexRows = (h) => parseInt(h, 16).toString(2).padStart(25, '0').replace(/1/g, '#').replace(/0/g, '.').match(/.{5}/g);
+  function pieceFromText(tok, level) {
+    const m = /^([A-Z])(.*)$/i.exec(tok);
+    if (!m) return null;
+    const op = m[1].toUpperCase(), rest = m[2];
+    const num = (lo, hi, dflt) => {
+      if (rest === '' && dflt != null) return dflt;
+      const n = /^\d{1,2}$/.test(rest) ? Number(rest) : NaN;
+      return n >= lo && n <= hi ? n : null;
+    };
+    const need = (v) => { if (v == null) throw new Error(tr('code.test.bad', { tok })); return v; };
+    if (MOVES.includes(op)) return { t: op, n: need(num(1, 9, 1)) };
+    // Beep is its own piece at Level 1 and one of the sounds after that.
+    if (op === 'E') return level === 1 ? { t: 'BEEP', n: need(num(1, 9, 1)) } : { t: 'SOUND', snd: 'beep', n: need(num(1, 9, 1)) };
+    if (op === 'O') return { t: 'LOOP', n: need(num(2, 9)) };
+    if (op === 'N' && !rest) return { t: 'END' };
+    if (op === 'W') return { t: 'WAIT', n: need(num(1, 9)) };
+    if (op === 'X' && !rest) return { t: 'STOP' };
+    if (op === 'Z' && !rest) return { t: 'Z' };
+    if (op === 'S') {
+      const [name, times] = rest.split(',');
+      const snd = need(findId(SOUND_IDS, name || ''));
+      const n = need(times == null ? 1 : /^[1-9]$/.test(times) ? Number(times) : null);
+      return level === 1 && snd === 'beep' ? { t: 'BEEP', n } : { t: 'SOUND', snd, n };
+    }
+    if (op === 'P') {
+      // A drawing as MakeCode's show leds grid, rows split by "/"
+      // (P.#.#./#####/#####/.###./..#..), or as 7 hex digits (the robot's code).
+      const rows = rest.split('/');
+      if (rows.length === 5 && rows.every((r) => /^[#.]{5}$/.test(r))) return { t: 'DRAW', draw: rows };
+      if (/^[0-9A-F]{7}$/i.test(rest) && parseInt(rest, 16) < 1 << 25) return { t: 'DRAW', draw: hexRows(rest) };
+      return { t: 'LOOK', pic: need(findId(PICTURE_IDS.filter((id) => !/^(CLAP|SHADOW|BUMP)$/.test(id)), rest)) };
+    }
+    if (op === 'T') return { t: 'MUSIC', notes: need(/^[0-7]{1,8}$/.test(rest) ? rest.split('').map(Number) : null) };
+    if (op === 'C' || op === 'H') return { t: op === 'C' ? 'CLAP' : 'SHADOW', limit: need(num(1, 30)) };
+    if (op === 'Q') {
+      const q = /^([CH])(\d{1,2})$/i.exec(rest);
+      const limit = q && Number(q[2]) >= 1 && Number(q[2]) <= 30 ? Number(q[2]) : null;
+      need(limit);
+      return { t: 'IF', sensor: q[1].toUpperCase() === 'H' ? 'SHADOW' : 'CLAP', limit };
+    }
+    throw new Error(tr('code.test.bad', { tok }));
+  }
+  // Text -> { level, main, bump }. The level is the lowest one that has
+  // every piece used. Throws an Error with a message to show.
+  function fromText(text) {
+    const [mainText, ruleText] = String(text).split('|');
+    const toks = (t) => (t || '').trim().split(/[\s;]+/).filter(Boolean);
+    const levelFor = (list) => list.reduce((lv, p) => Math.max(lv, levelOf(p.t === 'SOUND' && p.snd === 'beep' ? 'BEEP' : p.t) || 1), 1);
+    const read = (tokList, lv) => {
+      const out = [];
+      for (let i = 0; i < tokList.length; i++) {
+        const p = pieceFromText(tokList[i], lv);
+        if (p.t === 'Z') throw new Error(tr('code.test.bad', { tok: tokList[i] }));
+        if (p.t === 'IF') {
+          const side = () => {
+            const tok = tokList[++i];
+            if (tok == null) throw new Error(tr('code.test.sides'));
+            const q = pieceFromText(tok, lv);
+            if (q.t === 'Z') return null;
+            if (!['F', 'B', 'L', 'R', 'SOUND', 'LOOK', 'STOP'].includes(q.t)) throw new Error(tr('code.test.sides'));
+            return q;
+          };
+          p.yes = side();
+          p.no = side();
+        }
+        out.push(p);
+      }
+      return out;
+    };
+    // Read once to find the level, then again so Beep comes out right.
+    const rule = ruleText == null ? null : toks(ruleText);
+    const level = rule ? 4 : levelFor(read(toks(mainText), 2));
+    const main = read(toks(mainText), level);
+    const bump = rule ? read(rule, level) : null;
+    if (bump && bump.some((p) => !SIMPLE.includes(p.t))) throw new Error(tr('code.bug.bumpOnly'));
+    if (main.length + (bump ? bump.length : 0) > MAX_PIECES) throw new Error(tr('code.bug.full'));
+    return { level, main, bump };
+  }
+  function pieceText(p) {
+    if (!p) return 'Z';
+    if (p.t === 'LOOK') return 'P' + p.pic;
+    if (p.t === 'DRAW') return 'P' + (p.draw || BLANK).join('/');
+    if (p.t === 'SOUND' && p.snd === 'beep') return 'E' + (p.n || 1);
+    if (p.t === 'SOUND') return 'S' + p.snd + ((p.n || 1) > 1 ? ',' + p.n : '');
+    return robotStep(p);
+  }
+  // The level's algorithm (and bump rule) as text.
+  function toText() {
+    const main = prog().map((p) => (p.t === 'IF' ? ['Q' + (p.sensor === 'SHADOW' ? 'H' : 'C') + (p.limit || 20), pieceText(p.yes), pieceText(p.no)].join(' ') : pieceText(p))).join(' ');
+    return bumpOn() ? main + ' | ' + state.bump.map(pieceText).join(' ') : main;
+  }
+  // Puts an algorithm from text on the screen, at its level.
+  function loadText(text) {
+    if (run) throw new Error(tr('code.test.busy'));
+    const got = fromText(text);
+    state.level = got.level;
+    state.programs[got.level] = got.main;
+    if (got.level >= 4) state.bump = got.bump;
+    target = 'main';
+    save();
+    resetRobot();
+    clearMarks();
+    renderAll();
+    return got;
+  }
+
+  // The pieces in the algorithm (and bump rule) that the robot can't run.
+  function unsupported() {
+    const bad = [];
+    prog().forEach((p, i) => { if (!robotCan(p)) bad.push({ row: 'main', i }); });
+    if (bumpOn() && state.bump.length) {
+      if (!robotCan({ t: 'BUMP' })) bad.push({ row: 'bumphead', i: -1 });
+      else state.bump.forEach((p, i) => { if (!robotCan(p)) bad.push({ row: 'bump', i }); });
+    }
+    return bad;
+  }
+
+  // How many of the robot's program slots (cmdmax in its HELLO) the
+  // algorithm and bump rule take. Firmware 3.2 keeps one letter per move,
+  // so F9 takes 9; newer firmware one slot per step, and a yes/no piece 3.
+  function robotSize(list) {
+    if (!ROBOT.info.caps.includes('steps')) return list.reduce((n, p) => n + (p.n || 1), 0);
+    return list.flatMap(robotSteps).length + (bumpOn() && state.bump.length ? state.bump.length : 0);
+  }
+
+  const robotNoteEl = $('#code-robot-note');
+  function robotNote(text, kind) {
+    robotNoteEl.hidden = !text;
+    robotNoteEl.textContent = text || '';
+    robotNoteEl.classList.toggle('bad', kind === 'bad');
+    robotNoteEl.classList.toggle('good', kind === 'good');
+  }
+
+  // The robot can't run some pieces: the bug signal over them, and a
+  // pop-up for the teacher: run on the screen only, or take them out.
+  function refuse(bad, stepping, why) {
+    hmm();
+    renderAll();
+    bad.forEach(({ row, i }) => {
+      const el = screen.querySelector('.cpiece[data-row="' + row + '"][data-i="' + i + '"]');
+      if (el) el.classList.add('nobot-flash');
+    });
+    const name = ROBOT.info.name;
+    popBox.innerHTML = '<h3 class="code-pop-h">?</h3><p class="code-pop-text"></p><div class="code-pop-acts code-pop-wide">' +
+      '<button class="btn blue code-screen-only" type="button"></button>' +
+      (bad.length ? '<button class="btn gray code-take-out" type="button"></button>' : '') + '</div>';
+    popBox.querySelector('.code-pop-text').textContent = tr(why || (bad.length ? 'code.robot.update' : 'code.robot.stepUpdate'), { name });
+    popBox.querySelector('.code-screen-only').textContent = tr('code.robot.screenOnly');
+    pop.hidden = false;
+    popClose = () => { pop.hidden = true; popClose = null; renderAll(); };
+    popBox.querySelector('.code-screen-only').addEventListener('click', () => { sfx.tap(); popClose(); start(stepping, true); });
+    const out = popBox.querySelector('.code-take-out');
+    if (out) {
+      out.textContent = tr('code.robot.takeOut');
+      out.addEventListener('click', () => {
+        sfx.remove();
+        if (bad.some((b) => b.row === 'bumphead')) { state.bump = null; target = 'main'; }
+        bad.filter((b) => b.row === 'bump' && state.bump).reverse().forEach((b) => state.bump.splice(b.i, 1));
+        bad.filter((b) => b.row === 'main').reverse().forEach((b) => prog().splice(b.i, 1));
+        save();
+        popClose();
+      });
+    }
+  }
+
+  // Sends the algorithm to the robot and starts it. Returns how the screen
+  // follows it, or null (the screen then drives on its own).
+  async function sendToRobot(list, stepping) {
+    try {
+      if (ROBOT.info.caps.includes('steps')) {
+        const rule = bumpOn() && state.bump.length ? state.bump.map(robotStep) : [];
+        await ROBOT.runSteps(list.flatMap(robotSteps), { step: stepping, rule });
+        return { steps: true, stepMode: stepping, picks: 0, bumpsShown: 0, moves: ROBOT.info.caps.includes('moves') };
+      }
+      // Firmware 3.2: moves only, one letter per move.
+      const first = [];
+      const letters = [];
+      list.forEach((p, i) => { first[i] = letters.length; for (let k = 0; k < (p.n || 1); k++) letters.push(p.t); });
+      await ROBOT.start(letters);
+      return { first };
+    } catch (e) {
+      console.warn('Roversa robot', e);
+      robotNote(tr('robot.failed'), 'bad');
+      return null;
+    }
+  }
+
+  // Holds the screen until the robot has started the same piece (the k-th
+  // piece of the run), so the robot leads and the screen follows.
+  async function keepUp(real, k, it) {
+    if (!real.steps) { await ROBOT.waitStep(real.first[it.i], 30000); return; }
+    do await ROBOT.waitItem(k, 30000, real.bumpsShown);
+    while (await followBumps(real) && !run.stop);
+  }
+
+  // The robot reported a bump (BUMP): the screen shows it and runs the bump
+  // rule along with the robot, one rule piece per BSTEP, until BACK. Gives
+  // true if it showed any.
+  async function followBumps(real) {
+    if (!real.steps || ROBOT.bumps <= real.bumpsShown) return false;
+    while (ROBOT.bumps > real.bumpsShown && !run.stop) {
+      const e = real.bumpsShown++;
+      sfx.bump();
+      await wiggle();
+      run.bumping = true;
+      animateLeds(FRAMES.BUMP);
+      await sleep(700);
+      restoreLeds();
+      const rule = state.bump || [];
+      for (let k = 0; k < rule.length && !run.stop; k++) {
+        if (!(await ROBOT.waitBumpStep(e, k, 60000))) break;
+        mark(k, 'bump');
+        await doPiece(rule[k]);
+        markDone(k, 'bump');
+      }
+      if (!run.stop) await ROBOT.waitBack(e, 60000);
+      mark(null, 'bump');
+      bumpEl.querySelectorAll('.cpiece.done').forEach((el) => el.classList.remove('done'));
+      run.bumping = false;
+    }
+    return true;
+  }
+
+  if (ROBOT) {
+    ROBOT.on('message', (ev) => {
+      const real = run && run.real;
+      if (!real) return;
+      if (ev.kind === 'BUG') real.bug = ev.arg;
+      if (ev.kind === 'STOPPED') {
+        real.stopped = true;
+        // The robot stopped by itself (its Stop button, a bump, a bug):
+        // the screen stops there too.
+        if (!run.stop) {
+          if (real.bug && !bubble) {
+            bug(real.bug === 'TIMEOUT' ? tr('code.bug.timeout', { n: run.limit || 20 })
+              : tr(real.bug === 'MOVES' ? 'code.bug.moves' : 'code.bug.end'));
+          }
+          stop();
+        }
+      }
+    });
+    ROBOT.on('change', (on) => {
+      if (!on && run && run.real) { stop(); robotNote(tr('robot.disconnected'), 'bad'); }
+      if (on) robotNote(null);
+      if (on) sensorsOff();
+      if (screen.classList.contains('active')) { resetRobot(); renderAll(); }
+    });
+    ROBOT.on('lock', (ev) => {
+      if (ev.state === 'wait') robotNote(tr('robot.lock.press', { name: ev.name }));
+      else if (ev.state === 'ok') robotNote(null);
+    });
+    document.addEventListener('roversa:robot-note', (e) => {
+      const res = e.detail;
+      robotNote(res && res.text, res && (res.ok ? 'good' : 'bad'));
+    });
+  }
+
+  async function start(stepping, screenOnly) {
     if (run) return;
     const list = prog();
     if (!list.length) { hmm(); return; }
+    let real = null;
+    if (linked() && !screenOnly) {
+      const bad = unsupported();
+      // Step mode needs firmware that can pause after each piece.
+      if (bad.length || (stepping && !ROBOT.info.caps.includes('steps'))) { refuse(bad, stepping); return; }
+      if (robotSize(list) > ROBOT.info.maxSteps) { refuse([], stepping, 'code.robot.tooLong'); return; }
+      run = { starting: true };
+      real = await sendToRobot(list, stepping);
+      run = null;
+    }
     bubble = null;
     resetRobot();
     clearMarks();
-    run = { stop: false, stepping, gate: null, moves: 0, bumping: false, at: -1 };
+    run = { stop: false, stepping, gate: null, moves: 0, bumping: false, at: -1, real };
     if (!state.view) screen.classList.add('code-peek');
     renderButtons();
     const items = [...plan(list)];
     for (let k = 0; k < items.length && !run.stop; k++) {
       const it = items[k];
+      run.k = k;
       if (run.stepping && k > 0) {
         await new Promise((res) => { run.gate = res; });
         run.gate = null;
+        if (run.stop) break;
+      }
+      // Step mode on the robot: it waits after each piece. Once it has,
+      // run the next one, or (Go pressed while stepping) carry on without
+      // pausing. (NEXT before the robot is waiting would be refused.)
+      if (k > 0 && real && real.stepMode) {
+        do await ROBOT.waitPause(k - 1, 30000, real.bumpsShown);
+        while (await followBumps(real) && !run.stop);
+        if (run.stop) break;
+        if (run.stepping) ROBOT.next();
+        else { ROBOT.resume(); real.stepMode = false; }
+      }
+      if (real) {
+        await keepUp(real, k, it);
         if (run.stop) break;
       }
       run.at = it.i;
@@ -1557,6 +1948,12 @@
       if (!run.stop || run.finished) markDone(it.i, 'main');
       await sleep(PAUSE_MS);
     }
+    // The robot is slower than the screen: wait for it to finish.
+    if (real && linked()) {
+      if (run.stop && !run.finished && !real.stopped) ROBOT.stop();
+      do await ROBOT.waitDone(60000, real.bumpsShown);
+      while (await followBumps(real) && !run.stop && !ROBOT.ended);
+    }
     const stopped = run.stop && !run.finished;
     const resetAfter = run.resetAfter;
     mark(null);
@@ -1570,7 +1967,8 @@
   }
 
   function stop() {
-    if (!run) return;
+    if (!run || run.starting) return;
+    if (run.real && !run.real.stopped && linked()) ROBOT.stop();
     run.stop = true;
     if (run.gate) run.gate();
     if (run.wake) run.wake();
@@ -1644,5 +2042,5 @@
   if (screen.classList.contains('active')) { resetRobot(); renderAll(); }
 
   // For tests.
-  globalThis.RoversaCode = { plan, moveTotal, loopEnd, insideLoop, newPiece, upgrade, state, robot };
+  globalThis.RoversaCode = { plan, moveTotal, loopEnd, insideLoop, newPiece, upgrade, state, robot, fromText, toText, loadText };
 })();

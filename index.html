@@ -182,6 +182,7 @@
         <button class="icon-btn code-lv" type="button" data-code-level="4">4</button>
       </div>
       <span class="code-spacer"></span>
+      <button class="icon-btn btn-robot" id="btn-robot-code" type="button" hidden aria-label="Connect a real Roversa" title="Connect a real Roversa" data-i18n-attr="aria-label:robot.connect; title:robot.connect"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button class="icon-btn" id="code-eye" type="button" aria-label="Robot view" title="Robot view" data-i18n-attr="aria-label:code.view; title:code.view"></button>
       <button class="icon-btn btn-voice" type="button" aria-label="Read aloud" title="Read aloud" data-i18n-attr="aria-label:readAloud; title:readAloud">&#128172;</button>
       <button class="icon-btn btn-sound" type="button" aria-label="Sound on or off" data-i18n-attr="aria-label:sound">&#9835;</button>
@@ -205,6 +206,7 @@
             <div id="code-bump-row" class="code-row" data-row="bump"></div>
           </div>
           <p id="code-note" class="code-note" hidden></p>
+          <p id="code-robot-note" class="code-note code-robot-note" hidden></p>
         </div>
         <div class="panel code-panel">
           <div class="panel-label code-label" data-i18n="puzzlePieces">Puzzle pieces</div>
@@ -294,6 +296,7 @@
   <script src="js/random.js?v=__BUILD__"></script>
   <script src="js/sprites.js?v=__BUILD__"></script>
   <script src="js/audio.js?v=__BUILD__"></script>
+  <script src="js/microbit-sounds.js?v=__BUILD__"></script>
   <script src="js/i18n.js?v=__BUILD__"></script>
   <script src="js/ai.js?v=__BUILD__"></script>
   <script src="relay/room.js?v=__BUILD__"></script>
@@ -302,6 +305,7 @@
   <script src="js/robot.js?v=__BUILD__"></script>
   <script src="js/game.js?v=__BUILD__"></script>
   <script src="js/code.js?v=__BUILD__"></script>
+  <script src="js/code-tests.js?v=__BUILD__"></script>
   <script src="js/pwa.js?v=__BUILD__"></script>
 </body>
 </html>

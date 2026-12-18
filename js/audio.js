@@ -38,6 +38,24 @@
     }
   }
 
+  // samples: numbers from -1 to 1 at the given rate (js/microbit-sounds.js).
+  // Returns a function that stops it early.
+  function playSamples(samples, rate, volume) {
+    const none = () => {};
+    if (muted || !samples || !samples.length) return none;
+    const a = ac();
+    if (!a) return none;
+    const buf = a.createBuffer(1, samples.length, rate);
+    buf.copyToChannel(samples, 0);
+    const src = a.createBufferSource();
+    const gain = a.createGain();
+    src.buffer = buf;
+    gain.gain.value = volume || 0.2;
+    src.connect(gain).connect(a.destination);
+    src.start(a.currentTime + 0.01);
+    return () => { try { src.stop(); } catch (e) { /* already ended */ } };
+  }
+
   const sfx = {
     tap: () => play([[660, 0.05]]),
     drop: () => play([[520, 0.05], [780, 0.06]]),
@@ -55,6 +73,7 @@
   root.RoversaAudio = {
     sfx,
     play, // Code Quest's sounds and tunes (js/code.js)
+    playSamples, // the micro:bit's built-in sounds (js/microbit-sounds.js)
     isMuted: () => muted,
     setMuted(m) {
       muted = m;
