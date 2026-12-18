@@ -1146,7 +1146,8 @@
       body.innerHTML = '<div class="code-bells">' + BELLS.map((c, k) =>
         '<button class="code-bell" type="button" data-k="' + k + '" style="--bell:' + c + ';height:' + (130 - k * 9) + 'px" aria-label="' + tr('code.note', { n: k + 1 }) + '"></button>').join('') + '</div>' +
         '<div class="code-tune"><div class="code-notes"></div><button class="btn gray code-undo" type="button" aria-label="' + tr('code.undo') + '">' + icon.undo + '</button>' +
-        '<button class="btn pink code-play" type="button" aria-label="' + tr('code.listen') + '">' + icon.go + '</button></div>';
+        '<button class="btn pink code-play" type="button" aria-label="' + tr('code.listen') + '">' + icon.go + '</button>' +
+        '<button class="btn gray code-wipe" type="button">' + icon.eraser + '<span class="code-wipe-word">' + tr('code.wipe') + '</span></button></div>';
       const notesEl = body.querySelector('.code-notes');
       const sync = () => {
         notesEl.innerHTML = d.notes.map((k) => '<i style="background:' + BELLS[k] + '"></i>').join('') + '<i class="empty"></i>'.repeat(8 - d.notes.length);
@@ -1159,6 +1160,8 @@
         sync();
       }));
       body.querySelector('.code-undo').addEventListener('click', () => { d.notes.pop(); sync(); sfx.remove(); });
+      // Like the drawing's eraser: takes out every note to start over.
+      body.querySelector('.code-wipe').addEventListener('click', () => { d.notes = []; sync(); sfx.remove(); });
       body.querySelector('.code-play').addEventListener('click', () => playNotes(d.notes.map((k) => [NOTE[k], 0.3]), 'triangle', 0.2));
       sync();
     } else if (t === 'DRAW') {

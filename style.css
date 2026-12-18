@@ -872,6 +872,7 @@ canvas.code-obst { display: block; width: 40px; height: 40px; image-rendering: p
 .code-notes i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--edge); }
 .code-notes i.empty { border: 2px dashed rgba(255, 255, 255, 0.25); }
 .code-tune .btn { min-width: 52px; display: grid; place-items: center; padding: 6px; }
+.code-tune .code-wipe { display: inline-flex; }
 .code-draw { display: inline-grid; grid-template-columns: repeat(5, 46px); gap: 7px; padding: 12px; background: #111; border-radius: 10px; border: 3px solid var(--edge); vertical-align: middle; }
 .code-cell { width: 46px; height: 46px; border: 0; border-radius: 6px; background: #36363b; touch-action: manipulation; }
 .code-cell.on { background: #ff4a3a; box-shadow: 0 0 8px #ff4a3a; }
