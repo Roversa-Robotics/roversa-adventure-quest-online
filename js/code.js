@@ -132,22 +132,24 @@
 
   // Sounds: the micro:bit V2's built-in sounds (giggle, happy, hello,
   // mysterious, sad, slide, soaring, spring, twinkle, yawn) plus a beep, so
-  // what plays here can play on the robot too. These are close copies made
-  // from tones; emoji stand in for 8-bit icons for now.
+  // what plays here can play on the robot too. js/microbit-sounds.js makes the
+  // built-in ones the way the micro:bit does; the beep is the robot's plain
+  // 880 Hz beep. Emoji stand in for 8-bit icons for now.
   const NOTE = [523, 587, 659, 698, 784, 880, 988, 1047]; // C D E F G A B C
   const SOUNDS = {
     beep: { icon: '\u{1F514}', notes: [[880, 0.3]], type: 'square', vol: 0.09 },
-    giggle: { icon: '\u{1F606}', notes: [[1100, 0.05], [1450, 0.05], [1150, 0.05], [1500, 0.05], [1200, 0.05], [1600, 0.08]], type: 'square', vol: 0.06 },
-    happy: { icon: '\u{1F60A}', notes: [[523, 0.08], [659, 0.08], [784, 0.08], [1047, 0.18]], type: 'triangle', vol: 0.16 },
-    hello: { icon: '\u{1F44B}', notes: [[500, 0.03], [567, 0.03], [633, 0.03], [700, 0.03], [0, 0.04], [600, 0.035], [680, 0.035], [760, 0.035], [840, 0.035], [920, 0.035], [1000, 0.035]], type: 'triangle', vol: 0.16 },
-    mysterious: { icon: '\u{1F52E}', notes: [[330, 0.22], [311, 0.22], [370, 0.22], [294, 0.4]], type: 'triangle', vol: 0.16 },
-    sad: { icon: '\u{1F622}', notes: [[700, 0.08], [650, 0.08], [600, 0.08], [550, 0.08], [500, 0.08], [450, 0.08], [400, 0.08], [350, 0.08]], type: 'triangle', vol: 0.16 },
-    slide: { icon: '\u{1F3A2}', notes: [[1300, 0.035], [1209, 0.035], [1118, 0.035], [1027, 0.035], [936, 0.035], [845, 0.035], [755, 0.035], [664, 0.035], [573, 0.035], [482, 0.035], [391, 0.035], [300, 0.035]], type: 'square', vol: 0.05 },
-    soaring: { icon: '\u{1F680}', notes: [[300, 0.045], [387, 0.045], [473, 0.045], [560, 0.045], [647, 0.045], [733, 0.045], [820, 0.045], [907, 0.045], [993, 0.045], [1080, 0.045], [1167, 0.045], [1253, 0.045], [1340, 0.045], [1427, 0.045], [1513, 0.045], [1600, 0.045]], type: 'sine', vol: 0.2 },
-    spring: { icon: '\u{1F998}', notes: [[300, 0.025], [450, 0.025], [600, 0.025], [750, 0.025], [900, 0.025], [900, 0.025], [750, 0.025], [600, 0.025], [450, 0.025], [300, 0.025], [300, 0.025], [433, 0.025], [567, 0.025], [700, 0.025], [700, 0.025], [567, 0.025], [433, 0.025], [300, 0.025]], type: 'square', vol: 0.05 },
-    twinkle: { icon: '\u2728', notes: [[1568, 0.07], [2093, 0.07], [1760, 0.07], [2349, 0.07], [1976, 0.07], [2637, 0.12]], type: 'sine', vol: 0.14 },
-    yawn: { icon: '\u{1F971}', notes: [[500, 0.08], [533, 0.08], [567, 0.08], [600, 0.08], [600, 0.09], [550, 0.09], [500, 0.09], [450, 0.09], [400, 0.09], [350, 0.09], [300, 0.09], [250, 0.09]], type: 'sine', vol: 0.2 },
+    giggle: { icon: '\u{1F606}' },
+    happy: { icon: '\u{1F60A}' },
+    hello: { icon: '\u{1F44B}' },
+    mysterious: { icon: '\u{1F52E}' },
+    sad: { icon: '\u{1F622}' },
+    slide: { icon: '\u{1F3A2}' },
+    soaring: { icon: '\u{1F680}' },
+    spring: { icon: '\u{1F998}' },
+    twinkle: { icon: '\u2728' },
+    yawn: { icon: '\u{1F971}' },
   };
+  const MB_VOL = 0.2; // loudness of the built-in sounds next to the beep
   // Sounds of the first prototype, before they matched the micro:bit.
   const OLD_SOUNDS = { party: 'happy', siren: 'soaring', dog: 'giggle', sleep: 'yawn', curious: 'mysterious' };
   const SOUND_IDS = Object.keys(SOUNDS);
@@ -159,6 +161,20 @@
     return notes.reduce((t, n) => t + n[1], 0) * 1000;
   }
   const sfx = AUDIO.sfx;
+
+  // Plays one of SOUNDS once; gives its length in ms. A new sound cuts off
+  // one still playing (stopSound does too).
+  let soundOff = () => {};
+  function stopSound() { soundOff(); soundOff = () => {}; }
+  function playOne(id) {
+    const s = SOUNDS[id] || SOUNDS.happy;
+    stopSound();
+    if (s.notes) return playNotes(s.notes, s.type, s.vol);
+    const r = globalThis.MicrobitSounds && globalThis.MicrobitSounds.render(SOUNDS[id] ? id : 'happy');
+    if (!r) return 0;
+    soundOff = AUDIO.playSamples(r.samples, r.rate, MB_VOL);
+    return (r.samples.length / r.rate) * 1000;
+  }
 
   // Pictures on the pieces.
   const spk = '<polygon points="29,18 35,18 44,9 44,39 35,30 29,30"/>';
@@ -1072,8 +1088,7 @@
       const sync = () => body.querySelectorAll('.snd').forEach((b) => b.classList.toggle('on', b.dataset.id === d.snd));
       body.querySelectorAll('.snd').forEach((b) => b.addEventListener('click', () => {
         d.snd = b.dataset.id; sync(); refresh();
-        const s = SOUNDS[d.snd];
-        playNotes(s.notes, s.type, s.vol);
+        playOne(d.snd);
       }));
       sync();
       slider(body, d, fits, refresh, tr('code.howMany'));
@@ -1499,9 +1514,10 @@
 
   // With a real Roversa connected, the robot plays the sounds and tunes, so
   // the screen stays quiet (it waits for the robot instead).
-  async function playSound(s, times) {
+  async function playSound(id, times) {
     if (run && run.real) return;
-    for (let k = 0; k < (times || 1) && !run.stop; k++) await sleep(playNotes(s.notes, s.type, s.vol) + 120);
+    for (let k = 0; k < (times || 1) && !run.stop; k++) await sleep(playOne(id) + 120);
+    if (run.stop) stopSound();
   }
 
   async function doPiece(p) {
@@ -1512,11 +1528,11 @@
           if (k < p.n - 1) await sleep(PAUSE_MS / 2);
         }
         return;
-      case 'BEEP': await playSound(SOUNDS.beep, p.n); return;
+      case 'BEEP': await playSound('beep', p.n); return;
       // Stop ends the whole program here, like pressing Stop on the robot:
       // in the bump rule it means "after a bump, stop" instead of carrying on.
       case 'STOP': run.stop = true; run.finished = true; return;
-      case 'SOUND': await playSound(SOUNDS[p.snd] || SOUNDS.happy, p.n); return;
+      case 'SOUND': await playSound(p.snd, p.n); return;
       // A tune plays without changing the lights.
       case 'MUSIC':
         if (run.real) return;

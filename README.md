@@ -48,7 +48,10 @@ Once installed (or after one visit), it also works offline.
     pictures, including blank and pairs for animations, like a big and a small
     heart for a heartbeat). The sounds are the micro:bit V2's built-in sounds
     (giggle, happy, hello, mysterious, sad, slide, soaring, spring, twinkle,
-    yawn) plus Beep, so the robot can play them too.
+    yawn) plus Beep, so the robot can play them too. The screen makes them
+    the way the micro:bit does (`js/microbit-sounds.js`, a copy of CODAL's
+    sound synthesizer), so they sound alike; `node tools/check-sounds.js`
+    checks it.
   - Level 3 adds Wait for clap and Wait for shadow (each with a time limit),
     Make a tune and Draw a picture, plus the map settings.
   - Level 4 adds When Roversa bumps, Yes or no and Stop (in the bump rule, Stop
