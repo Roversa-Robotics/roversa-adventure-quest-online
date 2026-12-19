@@ -9,4 +9,3 @@ on port 8123). Nothing here is wired up.
 - `if-else-run.png`: running, after a clap: the If branch runs, Else is dimmed.
 - `if-else-two.png`: two Ifs; only the selected one shows its branches.
 - `if-then.png`: an empty Else (if-then).
-- `alt-brackets.png`: the alternative: If / Else / End if pieces in the main row.

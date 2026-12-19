@@ -52,8 +52,5 @@ const { chromium } = require('playwright');
   // D: if-then only: empty Else.
   await shot('if-then', f1 + sel(ifClap) + counts(2, 0) + e1,
     branch('If clap', [f2, heart], '', true) + branch('Else', []));
-  // E: the alternative: bracket pieces in the main row, like Loop / Loop end.
-  const teal = (h, tag) => '<span class="mk-wrap">' + h.replace(/fill="#a19f9f"/g, 'fill="#1f9d8a"').replace(/stroke="#575555"/g, 'stroke="#0b5449"').replace('class="piece', 'class="piece cpiece') + '<span class="mk-tag">' + tag + '</span></span>';
-  await shot('alt-brackets', f1 + '<span class="mk-wrap">' + ifClap + '<span class="mk-tag">IF</span></span>' + f2 + heart + teal(endPiece, 'ELSE') + b1 + sad + teal(endPiece, 'END IF') + e1, '');
   await b.close();
 })();
