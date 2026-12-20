@@ -19,7 +19,7 @@
     { n: 10, name: 'Keypad Stop during a run', text: 'W9', expect: 'Press Stop on the keypad: stops at once with the Stop sound (no clear-and-target icon); the app stops too.' },
     { n: 11, name: 'Make a tune', text: 'T02457', expect: 'Five rising notes (C E F G A), the same as the editor\u2019s Listen. The lights don\u2019t change.' },
     { n: 12, name: 'Draw a picture', text: 'P#####/..#../..#../.###./##### F1', expect: 'The drawing (a T on a stand) is on the robot\u2019s lights while it drives.' },
-    { n: 13, name: 'Wait for clap', text: 'C20 E1', expect: 'Clap animation, mic light on. Clap from ~1 m: beeps, mic light off. Talking or tapping: keeps waiting. Quiet: after 20 s, ? + hmm and "gave up".' },
+    { n: 13, name: 'Wait for clap', text: 'C20 E1', expect: 'Clap animation, mic light on. Clap from ~1 m: beeps, mic light off. Talking or tapping: keeps waiting. Quiet: after 20 s, ? + hmm and "The algorithm stops".' },
     { n: 14, name: 'Wait for shadow', text: 'H20 E1', expect: 'Wait a second, then hold a flat hand a few cm over the robot\u2019s LEDs, covering the top row (the only row that senses light): it beeps. Try bright and dim spots.' },
     { n: 15, name: 'Picture comes back', text: 'Pheart C20', expect: 'Clap: the heart is back after the animation.' },
     { n: 16, name: 'Keypad Stop while listening', text: 'C30', expect: 'Press Stop on the keypad during the wait: stops at once.' },
