@@ -810,6 +810,9 @@
   };
 
   function renderButtons() {
+    // While a run goes, editing marks (target outlines, the open If's glow,
+    // the pressed branch button) are hidden: they'd read as run progress (Tom).
+    screen.classList.toggle('code-running', Boolean(run));
     const go = $('#code-go');
     const busy = Boolean(run && !run.stepping);
     go.innerHTML = busy ? icon.stop : icon.go;

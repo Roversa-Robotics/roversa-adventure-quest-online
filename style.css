@@ -807,6 +807,10 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 .code-if-count i { width: 0; height: 0; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 5px solid currentColor; }
 .code-if-count.on i { border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; border-bottom: 0; }
 .cpiece.open svg { filter: drop-shadow(0 0 7px var(--yellow)); }
+/* While running, hide the editing marks; the run marks pieces itself. */
+.code-running .code-row.target { outline: none; }
+.code-running .cpiece.open svg { filter: none; }
+.code-running .code-if-count.on { background: rgba(31, 157, 138, .18); color: #bfe9e2; border-color: rgba(31, 157, 138, .7); }
 /* The open If's branches (#148), under the algorithm. */
 .code-branches { margin-top: 10px; display: grid; gap: 8px; }
 .code-branches[hidden] { display: none; }
