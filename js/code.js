@@ -1706,7 +1706,7 @@
       const how = await ROBOT.waitMove(run.moves++, 30000);
       if (run.stop || how === null) return false;
       if (how === 'rule') { await followBumps(real); return !run.stop; }
-      if (how === 'bump') { sfx.bump(); await wiggle(); return !run.stop; }
+      if (how === 'bump') { run.bumpedOut = true; sfx.bump(); await wiggle(); return !run.stop; }
     } else run.moves++;
     if (cmd === 'L' || cmd === 'R') {
       const d = cmd === 'L' ? -1 : 1;
@@ -2146,6 +2146,8 @@
         // The robot stopped by itself (its Stop button, a bump, a bug):
         // the screen stops there too.
         if (!run.stop) {
+          // Neither a bug nor a bump: the robot's own Stop button.
+          if (!real.bug && !run.bumpedOut) run.userStop = true;
           if (real.bug && !bubble) {
             bug(real.bug === 'TIMEOUT' ? tr(run.sensor === 'SHADOW' ? 'code.bug.noShadow' : 'code.bug.noClap')
               : tr(real.bug === 'MOVES' ? 'code.bug.moves' : 'code.bug.end'));
@@ -2239,12 +2241,17 @@
       while (await followBumps(real) && !run.stop && !ROBOT.ended);
     }
     const stopped = run.stop && !run.finished;
+    const userStop = run.userStop;
     const resetAfter = run.resetAfter;
     mark(null);
     stopListening();
     run = null;
     renderButtons();
-    // The lights keep the last picture, like on the robot.
+    // The lights keep what the algorithm left on them (a picture, or blank),
+    // also after a bug or a bump, like on the robot. Stopping it (here or
+    // with the robot's Stop button) brings the robot's happy face back
+    // (Kim and Tom, 2026-12-20).
+    if (userStop) showPicture(PICTURES.smile);
     if (!stopped) sfx.goal();
     if (resetAfter) startOver();
     if (!state.view) setTimeout(() => { if (!run) screen.classList.remove('code-peek'); }, 1500);
@@ -2260,7 +2267,7 @@
   }
 
   $('#code-go').addEventListener('click', () => {
-    if (run && !run.stepping) { stop(); return; }
+    if (run && !run.stepping) { run.userStop = true; stop(); return; }
     if (run && run.stepping) { run.stepping = false; renderButtons(); if (run.gate) run.gate(); return; }
     sfx.tap();
     start(false);
