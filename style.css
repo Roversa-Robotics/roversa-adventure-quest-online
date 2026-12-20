@@ -835,9 +835,7 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 @media (prefers-reduced-motion: reduce) { .code-pool.helping .cpiece { animation: none; } }
 .code-help-text { max-width: 340px; margin: 6px auto 12px; text-align: left; line-height: 1.4; }
 .code-help-text p { margin: 0 0 8px; }
-.code-help-where { color: var(--muted); font-size: 14px; }
 .code-help-why { color: #ffb3b5; font-size: 14px; font-weight: 700; }
-.cpiece.said svg { filter: drop-shadow(0 0 8px var(--yellow)); }
 .cpiece.done { opacity: 0.55; }
 .code-caret { position: fixed; z-index: 49; width: 6px; border-radius: 3px; background: var(--yellow); pointer-events: none; }
 .code-caret[hidden] { display: none; }

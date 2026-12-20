@@ -57,7 +57,7 @@ Once installed (or after one visit), it also works offline.
   - Level 4 adds When Roversa bumps, Yes or no and Stop (in the bump rule, Stop
     ends the algorithm instead of carrying on).
   - Tap a piece in the algorithm to set it up with sliders, pictures or bells
-    (no keyboard); press and hold any piece to hear its name. Tapping the same
+    (no keyboard); press and hold any piece (or tap ? on the tray, then a piece) for its help card. Tapping the same
     piece again counts it up (Forward three times makes Forward 3).
   - The red Back to start button puts Roversa back on the start square and
     keeps the algorithm; the gray Clear button empties the algorithm. Go always
