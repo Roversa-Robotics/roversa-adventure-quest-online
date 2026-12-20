@@ -77,6 +77,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn.red { background: var(--red); }
 .btn.gray { background: var(--gray); }
 .btn.purple { background: var(--brand-purple); }
+.btn.orange { background: var(--brand-orange); }
 .ai-btn { margin: 0 auto; }
 .choices.ai-levels { flex-direction: column; }
 .btn.ai-level { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 220px; }
