@@ -824,6 +824,26 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 .cpiece.done { opacity: 0.55; }
 .code-caret { position: fixed; z-index: 49; width: 6px; border-radius: 3px; background: var(--yellow); pointer-events: none; }
 .code-caret[hidden] { display: none; }
+.code-caret.bad { background: #ff5a5f; }
+/* Tray pieces that can't go in the row new pieces go to now (Tom). */
+.cpiece.nothere > svg { opacity: 0.3; filter: grayscale(1); }
+.cpiece.nothere { cursor: grab; }
+/* Dragging over a row that won't take the piece: red outline, greyed ghost with a no sign. */
+.code-row.nodrop { outline: 3px dashed #ff5a5f; outline-offset: 2px; background: rgba(255, 90, 95, .08); }
+.code-ghost.nope > svg { opacity: 0.45; filter: grayscale(1); }
+.code-ghost.nope::after {
+  content: '\1F6AB'; position: absolute; top: -10px; right: -10px; width: auto; height: auto;
+  font-size: 22px; line-height: 1; background: none; border: 0; color: inherit;
+}
+/* A refused piece: the row shakes in red and the message shows. */
+.code-row.nope { animation: code-nope 0.45s 2; outline: 3px solid #ff5a5f; outline-offset: 2px; }
+@keyframes code-nope { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.code-nope {
+  margin: 8px 0 0; padding: 6px 10px; border-radius: 8px; font-weight: 700;
+  color: #fff; background: rgba(255, 90, 95, .22); border: 1px solid #ff5a5f;
+}
+.code-nope[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .code-row.nope { animation: none; } }
 .code-ghost { width: var(--piece); }
 .code-actions { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; }
 .code-actions .btn { display: grid; place-items: center; min-height: 60px; padding: 8px; }

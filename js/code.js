@@ -762,6 +762,7 @@
     const left = MAX_MOVES - moveTotal(list);
     noteEl.hidden = left > ALMOST;
     noteEl.textContent = tr('code.almost', { n: Math.max(0, left) });
+    markPool();
   }
 
   // The open If's branches: "If clap" (or "If shadow") and "Else" rows.
@@ -791,6 +792,45 @@
       el.classList.add('lv' + levelOf(t));
       poolEl.appendChild(el);
     });
+    markPool();
+  }
+  // Which row a tap adds to now (a branch only while its If is open).
+  const addRow = () => (isBranch(target) && !ifOpen() ? 'main' : target);
+  // Can a piece of type t go in this row? The bump rule takes simple
+  // pieces, an If's branches simple pieces and sensor waits. (Loop in loop
+  // depends on where it lands, so it is checked when dropping.)
+  function fitsRow(t, row) {
+    if (t === 'BUMP') return true;
+    if (row === 'bump') return SIMPLE.includes(t);
+    if (isBranch(row)) return BRANCH.includes(t);
+    return true;
+  }
+  const noFitText = (row) => tr(row === 'bump' ? 'code.bug.bumpOnly' : 'code.bug.branchOnly');
+  // Tray pieces that can't go where new pieces go now are greyed (Tom).
+  // They can still be dragged to another row.
+  function markPool() {
+    const row = addRow();
+    poolEl.querySelectorAll('.cpiece[data-add]').forEach((el) => {
+      el.classList.toggle('nothere', !fitsRow(el.dataset.add, row));
+    });
+  }
+  // Clear feedback for a piece that can't go somewhere: the hmm, the
+  // message on screen (and read aloud), and the row shakes in red.
+  const nopeEl = $('#code-nope');
+  let nopeTimer = null;
+  function nope(text, row) {
+    hmm(text);
+    nopeEl.textContent = text;
+    nopeEl.hidden = false;
+    clearTimeout(nopeTimer);
+    nopeTimer = setTimeout(() => { nopeEl.hidden = true; }, 3500);
+    const box = row && rowEl(row);
+    if (box) {
+      box.classList.remove('nope');
+      void box.offsetWidth;
+      box.classList.add('nope');
+      setTimeout(() => box.classList.remove('nope'), 900);
+    }
   }
 
   const icon = {
@@ -891,11 +931,10 @@
     }
     if (isBranch(row) && !ifOpen()) row = 'main';
     const list = rowList(row);
-    if (row === 'bump' && !SIMPLE.includes(t)) { hmm(tr('code.bug.bumpOnly')); return; }
-    if (isBranch(row) && !BRANCH.includes(t)) { hmm(tr('code.bug.branchOnly')); return; }
+    if (!fitsRow(t, row)) { nope(noFitText(row), row); return; }
     const pos = at == null ? list.length : at;
     if (pieceCount() >= MAX_PIECES) { hmm(tr('code.bug.full')); return; }
-    if (t === 'LOOP' && insideLoop(list, pos)) { hmm(tr('code.bug.nest')); return; }
+    if (t === 'LOOP' && insideLoop(list, pos)) { nope(tr('code.bug.nest'), row); return; }
     const p = newPiece(t);
     // Tapping the same piece again counts it up, like pressing a robot
     // button again: Forward, Forward, Forward makes one Forward 3.
@@ -955,7 +994,11 @@
     if (press.drag) {
       press.drag.style.left = e.clientX + 'px';
       press.drag.style.top = e.clientY + 'px';
-      showCaret(dropSpot(e, press.spots));
+      const spot = dropSpot(e, press.spots);
+      const why = spot && whyNot(press.el, spot);
+      showCaret(spot, why);
+      press.drag.classList.toggle('nope', Boolean(why));
+      markNoDrop(why ? spot.row : null);
     }
   }
   function endPress() {
@@ -968,6 +1011,7 @@
       press.el.classList.remove('ghost-src');
     }
     showCaret(null);
+    markNoDrop(null);
   }
   function onCancel() { endPress(); press = null; }
   function onUp(e) {
@@ -1053,14 +1097,39 @@
   caret.className = 'code-caret';
   caret.hidden = true;
   document.body.appendChild(caret);
-  function showCaret(spot) {
+  function showCaret(spot, bad) {
     caret.hidden = !spot;
+    caret.classList.toggle('bad', Boolean(bad));
     if (!spot) return;
     caret.style.left = spot.x - 3 + 'px';
     caret.style.top = spot.y + 'px';
     caret.style.height = spot.h + 'px';
   }
+  // Why the dragged piece can't land at this spot (the message), or null.
+  function whyNot(el, spot) {
+    const fromRow = el.dataset.row;
+    const t = el.dataset.add || (fromRow && rowList(fromRow)[Number(el.dataset.i)] || {}).t;
+    if (!t || t === 'BUMP') return null;
+    if (!fitsRow(t, spot.row)) return noFitText(spot.row);
+    if (t === 'LOOP') {
+      const to = rowList(spot.row).slice();
+      let at = spot.at;
+      if (spot.row === fromRow) { const from = Number(el.dataset.i); to.splice(from, 1); if (at > from) at--; }
+      if (insideLoop(to, at)) return tr('code.bug.nest');
+    }
+    return null;
+  }
+  // While dragging over a row that won't take the piece, it shows red.
+  let noDropRow = null;
+  function markNoDrop(row) {
+    if (row === noDropRow) return;
+    if (noDropRow) rowEl(noDropRow).classList.remove('nodrop');
+    noDropRow = row;
+    if (row) rowEl(row).classList.add('nodrop');
+  }
   function drop(el, spot) {
+    const why = spot && whyNot(el, spot);
+    if (why) { nope(why, spot.row); renderAll(); return; }
     if (el.dataset.add) { if (spot) addPiece(el.dataset.add, spot.at, spot.row); return; }
     const fromRow = el.dataset.row, from = Number(el.dataset.i);
     const list = rowList(fromRow);
