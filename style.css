@@ -139,6 +139,12 @@ h1 span { color: var(--yellow); text-shadow: 3px 3px 0 var(--edge); }
 .menu-icon { display: block; width: 40px; height: 40px; margin: -8px 0; flex: none; image-rendering: pixelated; }
 .menu-icon .die-icon { display: block; width: 100%; height: 100%; margin: 0; }
 .menu.row { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: none; }
+/* Dice Quest: 1 Player and 2 Players side by side, together as wide as the
+   buttons below; taller so "2 Players on One Device" can wrap (Tom). */
+#screen-quest-setup .menu { max-width: 360px; }
+#screen-quest-setup .menu > .btn.big { width: 100%; }
+.menu.row.dice-players { flex-wrap: nowrap; gap: 12px; }
+.dice-players .btn.big { flex: 1 1 0; min-width: 0; min-height: 96px; padding-left: 10px; padding-right: 10px; line-height: 1.5; }
 .explore { font-size: 16px; line-height: 1.5; color: var(--muted); max-width: 34em; margin: 16px auto 6px; }
 /* Bright and bold: the one link on this screen that leaves the game. */
 .explore a { padding: 10px 0; color: #ffda86; /* brand Soft Sunflower */ font-weight: 700; }
