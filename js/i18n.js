@@ -128,6 +128,8 @@
       'update.banner': 'New version! Tap to refresh',
       'moved.text': 'Roversa Quest has moved to <b>quest.roversa.com</b>. Open the new address, install it again from there, and then remove this app.',
       'moved.go': 'Go to quest.roversa.com',
+      'preview.tag': 'Preview',
+      'preview.text': 'This is a test version. The real game is at <a href="https://quest.roversa.com/">quest.roversa.com</a>',
       'newGame': 'New game',
       'resetShort': 'Reset',
       'resetPieces': 'Reset: put the pieces back in your roll',
@@ -588,6 +590,8 @@
       'update.banner': '¡Nueva versión! Toca para actualizar',
       'moved.text': 'Roversa Quest se mudó a <b>quest.roversa.com</b>. Abre la nueva dirección, instálala otra vez desde allí y luego elimina esta app.',
       'moved.go': 'Ir a quest.roversa.com',
+      'preview.tag': 'Vista previa',
+      'preview.text': 'Esta versión es solo para probar. El juego oficial está en <a href="https://quest.roversa.com/">quest.roversa.com</a>',
       'newGame': 'Juego nuevo',
       'resetShort': 'Reiniciar',
       'resetPieces': 'Reiniciar: devolver las piezas a tu tirada',
@@ -988,7 +992,8 @@
   // or data-i18n-attr ("aria-label:key; title:key").
   function applyStatic() {
     document.documentElement.lang = lang;
-    document.title = tr('page.title');
+    // Off the real site the tab (and any bookmark) says it's a preview.
+    document.title = (root.ROVERSA_PREVIEW ? tr('preview.tag') + ' · ' : '') + tr('page.title');
     document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = tr(el.dataset.i18n); });
     document.querySelectorAll('[data-i18n-html]').forEach((el) => { el.innerHTML = tr(el.dataset.i18nHtml); });
     document.querySelectorAll('[data-i18n-attr]').forEach((el) => {
