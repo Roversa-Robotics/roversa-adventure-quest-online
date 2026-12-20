@@ -46,6 +46,9 @@
   const COUNT_UP = ['F', 'B', 'L', 'R', 'BEEP', 'SOUND', 'WAIT'];
   // Pieces that can go in the bump rule: one simple action each.
   const SIMPLE = ['F', 'B', 'L', 'R', 'BEEP', 'SOUND', 'LOOK', 'DRAW', 'MUSIC', 'WAIT', 'STOP'];
+  // Pieces that can go in an If's branches (#148): the simple ones and the
+  // sensor waits. No loops and no If inside an If.
+  const BRANCH = SIMPLE.concat(['CLAP', 'SHADOW']);
 
   // ---------- A real Roversa (Bluetooth, js/robot.js) ----------
   // A connected robot runs the algorithm and the screen follows it. Which
@@ -60,7 +63,13 @@
     const caps = ROBOT.info.caps;
     if (!caps.includes('steps')) return MOVES.includes(p.t);
     if (NEEDS[p.t] && !caps.includes(NEEDS[p.t])) return false;
-    if (p.t === 'IF') return caps.includes(p.sensor === 'SHADOW' ? 'shadow' : 'clap') && robotCan(p.yes) && robotCan(p.no);
+    if (p.t === 'IF') {
+      if (!caps.includes(p.sensor === 'SHADOW' ? 'shadow' : 'clap')) return false;
+      const all = (p.then || []).concat(p.else || []);
+      if (!all.every(robotCan)) return false;
+      // Firmware before If / Else ("ifelse") runs one simple piece per branch.
+      return caps.includes('ifelse') || ((p.then || []).length <= 1 && (p.else || []).length <= 1 && all.every((q) => SIMPLE.includes(q.t)));
+    }
     return true;
   }
 
@@ -247,7 +256,8 @@
     if (t === 'LOOK') p.pic = 'heart';
     if (t === 'DRAW') p.draw = BLANK.slice();
     if (t === 'MUSIC') p.notes = [0, 2, 4, 7];
-    if (t === 'IF') { p.sensor = 'CLAP'; p.yes = { t: 'F', n: 1 }; p.no = { t: 'SOUND', snd: 'beep', n: 1 }; }
+    // An If's branches: lists of pieces, filled in like the bump rule.
+    if (t === 'IF') { p.sensor = 'CLAP'; p.then = [{ t: 'F', n: 1 }]; p.else = [{ t: 'SOUND', snd: 'beep', n: 1 }]; }
     return p;
   }
 
@@ -259,7 +269,7 @@
     if (p.t === 'SOUND') return (p.n > 1 ? tr('code.times', { name, n: p.n }) : name) + ': ' + tr('code.snd.' + p.snd);
     if (p.t === 'LOOK') return name + ': ' + tr('code.pic.' + p.pic);
     if (p.t === 'CLAP' || p.t === 'SHADOW') return name + ', ' + tr('code.upTo', { n: p.limit || 20 });
-    if (p.t === 'IF') return tr('code.ifSays', { sensor: tr('code.p.' + p.sensor), yes: p.yes ? pieceName(p.yes) : tr('code.nothing'), no: p.no ? pieceName(p.no) : tr('code.nothing') });
+    if (p.t === 'IF') return tr('code.ifSays', { sensor: tr(p.sensor === 'SHADOW' ? 'code.ifShadow' : 'code.ifClap'), a: (p.then || []).length, b: (p.else || []).length });
     return name;
   }
 
@@ -301,8 +311,12 @@
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage blocked */ }
   }
   const prog = () => state.programs[state.level];
-  let target = 'main'; // the row new pieces go into: 'main' or 'bump'
-  const rowList = (row) => (row === 'bump' ? state.bump : prog());
+  let target = 'main'; // the row new pieces go into: 'main', 'bump', 'then' or 'else'
+  // The If whose branches are open under the algorithm (#148), or null.
+  let openIf = null;
+  const ifOpen = () => Boolean(openIf) && state.level >= 4 && prog().includes(openIf);
+  const rowList = (row) => (row === 'bump' ? state.bump : row === 'then' ? openIf.then : row === 'else' ? openIf.else : prog());
+  const isBranch = (row) => row === 'then' || row === 'else';
   const bumpOn = () => state.level >= 4 && Boolean(state.bump);
 
   // ---------- Program checks ----------
@@ -328,10 +342,17 @@
   function movesOf(p) {
     if (!p) return 0;
     if (MOVES.includes(p.t)) return p.n || 1;
-    if (p.t === 'IF') return Math.max(movesOf(p.yes), movesOf(p.no));
+    if (p.t === 'IF') return Math.max(movesIn(p.then), movesIn(p.else));
     return 0;
   }
-  // The most moves a program can make (a yes/no choice counts its longer side).
+  const movesIn = (list) => (list || []).reduce((n, q) => n + movesOf(q), 0);
+  // Every piece of the level's algorithm, its Ifs' branches and the bump
+  // rule: what counts toward the robot's 64 slots.
+  function pieceCount() {
+    const inIfs = prog().reduce((n, p) => n + (p.t === 'IF' ? (p.then || []).length + (p.else || []).length : 0), 0);
+    return prog().length + inIfs + (state.bump ? state.bump.length : 0);
+  }
+  // The most moves a program can make (an If counts its longer branch).
   function moveTotal(list) {
     let total = 0;
     for (let i = 0; i < list.length; i++) {
@@ -379,7 +400,15 @@
     const fix = (p) => {
       if (!p) return;
       if (p.t === 'SOUND' && !SOUNDS[p.snd]) p.snd = OLD_SOUNDS[p.snd] || 'happy';
-      if (p.t === 'IF') { fix(p.yes); fix(p.no); }
+      // Yes or no had one piece (or nothing) for yes and for no; If / Else
+      // has a list of pieces for each branch (#148).
+      if (p.t === 'IF' && !Array.isArray(p.then)) {
+        p.then = p.yes ? [p.yes] : [];
+        p.else = p.no ? [p.no] : [];
+        delete p.yes;
+        delete p.no;
+      }
+      if (p.t === 'IF') { p.then.forEach(fix); p.else.forEach(fix); }
       // Yes or no used to listen 2-9 s; it now takes 5-30 s like the waits.
       if (p.t === 'IF' && p.limit < 5) p.limit = 5;
       if (p.t === 'IF' && p.limit % 5) p.limit = Math.round(p.limit / 5) * 5;
@@ -636,6 +665,12 @@
   const programEl = $('#code-program');
   const bumpBox = $('#code-bump');
   const bumpEl = $('#code-bump-row');
+  const branchBox = $('#code-branches');
+  const thenEl = $('#code-then-row');
+  const elseEl = $('#code-else-row');
+  const thenLabel = $('#code-then-label');
+  // The element that holds a row's pieces.
+  const rowEl = (row) => (row === 'bump' ? bumpEl : row === 'then' ? thenEl : row === 'else' ? elseEl : programEl);
   const poolEl = $('#code-pool');
   const noteEl = $('#code-note');
 
@@ -664,18 +699,23 @@
       }
       const el = pieceEl(p, 'main', i);
       if (p.t === 'IF') {
+        // An If shows how many pieces each branch has; tapping it opens
+        // its branches under the algorithm.
         const wrap = document.createElement('span');
         wrap.className = 'code-if';
+        if (p === openIf) el.classList.add('open');
         wrap.appendChild(el);
-        const sides = document.createElement('span');
-        sides.className = 'code-if-sides';
-        [['yes', p.yes], ['no', p.no]].forEach(([k, q]) => {
-          const s = document.createElement('span');
-          s.className = 'code-if-side ' + k;
-          s.innerHTML = '<em>' + tr('code.' + k) + '</em>' + (q ? '<span class="mini">' + pieceSvg(q) + '</span>' : '<span class="mini none"></span>');
-          sides.appendChild(s);
+        const counts = document.createElement('span');
+        counts.className = 'code-if-counts';
+        [['then', 'code.if'], ['else', 'code.else']].forEach(([k, key]) => {
+          const c = document.createElement('span');
+          c.className = 'code-if-count ' + k;
+          c.innerHTML = '<em></em><b></b>';
+          c.querySelector('em').textContent = tr(key);
+          c.querySelector('b').textContent = String((p[k] || []).length);
+          counts.appendChild(c);
         });
-        wrap.appendChild(sides);
+        wrap.appendChild(counts);
         (band || programEl).appendChild(wrap);
       } else (band || programEl).appendChild(el);
       if (p.t === 'END' && band) band = null;
@@ -701,12 +741,32 @@
         bumpEl.appendChild(slot);
       }
     }
-    programEl.classList.toggle('target', target === 'main' && bumpOn());
+    renderBranches();
+    programEl.classList.toggle('target', target === 'main' && (bumpOn() || ifOpen()));
     bumpEl.classList.toggle('target', target === 'bump');
     // "Almost full" only near the limit; there is no move counter.
     const left = MAX_MOVES - moveTotal(list);
     noteEl.hidden = left > ALMOST;
     noteEl.textContent = tr('code.almost', { n: Math.max(0, left) });
+  }
+
+  // The open If's branches: "If clap" (or "If shadow") and "Else" rows.
+  function renderBranches() {
+    if (!ifOpen()) { openIf = null; if (isBranch(target)) target = 'main'; }
+    branchBox.hidden = !openIf;
+    thenEl.innerHTML = '';
+    elseEl.innerHTML = '';
+    if (!openIf) return;
+    thenLabel.textContent = tr(openIf.sensor === 'SHADOW' ? 'code.ifShadow' : 'code.ifClap');
+    [['then', thenEl], ['else', elseEl]].forEach(([row, el]) => {
+      openIf[row].forEach((p, i) => el.appendChild(pieceEl(p, row, i)));
+      if (!openIf[row].length) {
+        const slot = document.createElement('span');
+        slot.className = 'code-slot small';
+        el.appendChild(slot);
+      }
+      el.classList.toggle('target', target === row);
+    });
   }
 
   function renderPool() {
@@ -784,6 +844,8 @@
     screen.classList.add('code-l' + state.level);
     screen.classList.toggle('code-noview', !state.view);
     if (!bumpOn() && target === 'bump') target = 'main';
+    if (!ifOpen()) openIf = null;
+    if (!openIf && isBranch(target)) target = 'main';
     renderProgram();
     renderPool();
     renderButtons();
@@ -810,30 +872,30 @@
       renderAll();
       return;
     }
+    if (isBranch(row) && !ifOpen()) row = 'main';
     const list = rowList(row);
     if (row === 'bump' && !SIMPLE.includes(t)) { hmm(tr('code.bug.bumpOnly')); return; }
+    if (isBranch(row) && !BRANCH.includes(t)) { hmm(tr('code.bug.branchOnly')); return; }
     const pos = at == null ? list.length : at;
-    const total = prog().length + (state.bump ? state.bump.length : 0);
-    if (total >= MAX_PIECES) { hmm(tr('code.bug.full')); return; }
+    if (pieceCount() >= MAX_PIECES) { hmm(tr('code.bug.full')); return; }
     if (t === 'LOOP' && insideLoop(list, pos)) { hmm(tr('code.bug.nest')); return; }
     const p = newPiece(t);
     // Tapping the same piece again counts it up, like pressing a robot
     // button again: Forward, Forward, Forward makes one Forward 3.
     const last = list[list.length - 1];
     if (at == null && COUNT_UP.includes(t) && last && last.t === t && last.snd === p.snd && last.n < 9) {
-      const up = Object.assign({}, last, { n: last.n + 1 });
-      const test = list.slice(0, -1).concat([up]);
-      if (row === 'main' && moveTotal(test) > MAX_MOVES) { hmm(tr('code.bug.moves')); return; }
       last.n++;
+      if (row !== 'bump' && moveTotal(prog()) > MAX_MOVES) { last.n--; hmm(tr('code.bug.moves')); return; }
       sfx.drop();
       save();
       renderAll();
       say(String(last.n));
       return;
     }
-    const next = list.slice(0, pos).concat([p], list.slice(pos));
-    if (row === 'main' && moveTotal(next) > MAX_MOVES) { hmm(tr('code.bug.moves')); return; }
     list.splice(pos, 0, p);
+    if (row !== 'bump' && moveTotal(prog()) > MAX_MOVES) { list.splice(pos, 1); hmm(tr('code.bug.moves')); return; }
+    // A new If opens its branches, ready to fill.
+    if (t === 'IF' && row === 'main') { openIf = p; target = 'then'; }
     sfx.drop();
     save();
     renderAll();
@@ -901,30 +963,47 @@
     if (run) return;
     if (el.dataset.add) { addPiece(el.dataset.add); return; }
     if (el.dataset.row === 'bumphead') { target = 'bump'; sfx.tap(); renderProgram(); openPopup('bumphead', -1); return; }
-    if (el.dataset.row) { target = el.dataset.row; openPopup(el.dataset.row, Number(el.dataset.i)); }
+    if (el.dataset.row) tapPiece(el.dataset.row, Number(el.dataset.i));
   }
-  [programEl, bumpEl, poolEl].forEach((el) => el.addEventListener('pointerdown', onDown));
-  // Tap an empty part of a row to send new pieces there.
-  [[programEl, 'main'], [bumpEl, 'bump']].forEach(([el, row]) => el.addEventListener('click', (e) => {
-    if (e.target.closest('.cpiece') || run || !bumpOn()) return;
+  // A tap on a piece in a row sets it up. An If also opens its branches
+  // under the algorithm, and new pieces go into its If branch.
+  function tapPiece(row, i) {
+    const p = rowList(row)[i];
+    if (row === 'main' && p && p.t === 'IF') {
+      openIf = p;
+      target = 'then';
+      renderProgram();
+    } else target = row;
+    openPopup(row, i);
+  }
+  [programEl, bumpEl, thenEl, elseEl, poolEl].forEach((el) => el.addEventListener('pointerdown', onDown));
+  // Tap an empty part of a row to send new pieces there. The algorithm's
+  // row also closes an open If.
+  [[programEl, 'main'], [bumpEl, 'bump'], [thenEl, 'then'], [elseEl, 'else']].forEach(([el, row]) => el.addEventListener('click', (e) => {
+    if (e.target.closest('.cpiece') || run) return;
+    if (row === 'main') {
+      if (!bumpOn() && !openIf) return;
+      openIf = null;
+    }
     target = row;
     renderProgram();
   }));
   // Keyboard: Enter or Space on a piece does what a tap does.
-  [programEl, bumpEl, poolEl].forEach((box) => box.addEventListener('keydown', (e) => {
+  [programEl, bumpEl, thenEl, elseEl, poolEl].forEach((box) => box.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const el = e.target.closest('.cpiece');
     if (!el || run) return;
     e.preventDefault();
     if (el.dataset.add) addPiece(el.dataset.add);
     else if (el.dataset.row === 'bumphead') openPopup('bumphead', -1);
-    else if (el.dataset.row) openPopup(el.dataset.row, Number(el.dataset.i));
+    else if (el.dataset.row) tapPiece(el.dataset.row, Number(el.dataset.i));
   }));
 
   function snapshot() {
     const rows = [];
-    for (const [el, row] of [[programEl, 'main'], [bumpEl, 'bump']]) {
+    for (const [el, row] of [[programEl, 'main'], [thenEl, 'then'], [elseEl, 'else'], [bumpEl, 'bump']]) {
       if (row === 'bump' && bumpBox.hidden) continue;
+      if (isBranch(row) && branchBox.hidden) continue;
       rows.push({
         row,
         box: el.getBoundingClientRect(),
@@ -973,10 +1052,11 @@
     const to = rowList(spot.row);
     let at = spot.at;
     if (spot.row === fromRow && at > from) at--;
-    const bad = (spot.row === 'bump' && !SIMPLE.includes(p.t)) || (p.t === 'LOOP' && insideLoop(to, at)) ||
-      (moveTotal(spot.row === 'main' ? to.slice(0, at).concat([p], to.slice(at)) : prog()) > MAX_MOVES);
+    const bad = (spot.row === 'bump' && !SIMPLE.includes(p.t)) || (isBranch(spot.row) && !BRANCH.includes(p.t)) ||
+      (p.t === 'LOOP' && insideLoop(to, at));
     if (bad) { list.splice(from, 0, p); hmm(); renderAll(); return; }
     to.splice(at, 0, p);
+    if (moveTotal(prog()) > MAX_MOVES) { to.splice(at, 1); list.splice(from, 0, p); hmm(tr('code.bug.moves')); renderAll(); return; }
     sfx.drop();
     save();
     renderAll();
@@ -1006,10 +1086,12 @@
     const refresh = () => { preview.innerHTML = pieceSvg(draft); };
     // Whether a new value fits under the 100-move limit.
     const fits = (q) => {
-      if (row !== 'main') return true;
-      const test = list.slice();
-      test[i] = q;
-      return moveTotal(test) <= MAX_MOVES;
+      if (row === 'bump' || !list) return true;
+      const was = list[i];
+      list[i] = q;
+      const ok = moveTotal(prog()) <= MAX_MOVES;
+      list[i] = was;
+      return ok;
     };
     refresh();
     fillPopup(body, draft, refresh, fits);
@@ -1021,7 +1103,11 @@
       if (keep === 'del') {
         if (row === 'bumphead') { state.bump = null; target = 'main'; } else list.splice(i, 1);
         sfx.remove();
-      } else if (keep && list) list[i] = draft;
+      } else if (keep && list) {
+        // The open If is the same piece after it is set up.
+        if (list[i] === openIf) openIf = draft;
+        list[i] = draft;
+      }
       save();
       renderAll();
     };
@@ -1096,43 +1182,13 @@
       sync();
       slider(body, d, fits, refresh, tr('code.howMany'));
     } else if (t === 'IF') {
-      // Which sensor, how long to listen, then one piece for "yes" and one for "no".
-      const opts = ['F', 'B', 'L', 'R', 'SOUND', 'LOOK', 'STOP'];
-      const pickRow = (k) => '<div class="code-if-pick" data-side="' + k + '"><em>' + tr('code.' + k) + '</em>' +
-        opts.map((t2) => '<button class="code-opt small" type="button" data-t="' + t2 + '" aria-label="' + tr('code.p.' + t2) + '">' + pieceSvg(newPiece(t2), true) + '</button>').join('') +
-        '<button class="code-opt small none" type="button" data-t="" aria-label="' + tr('code.nothing') + '"></button></div>';
+      // Which sensor and how long to listen. The branches' pieces are
+      // filled in on the rows under the algorithm (#148).
       body.insertAdjacentHTML('beforeend', '<div class="code-choices sensors">' + ['CLAP', 'SHADOW'].map((s) =>
         '<button class="code-opt sensor" type="button" data-s="' + s + '" aria-label="' + tr('code.p.' + s) + '">' + pieceSvg({ t: s }) + '</button>').join('') + '</div>');
       slider(body, d, fits, refresh, tr('code.listenFor'));
-      body.insertAdjacentHTML('beforeend', pickRow('yes') + pickRow('no') + '<div class="code-if-edit" hidden></div>');
-      // The piece picked for a side is set up right here, under the rows.
-      const editBox = body.querySelector('.code-if-edit');
-      const edit = (k) => {
-        const q = d[k];
-        editBox.hidden = !q || !(SETTINGS[q.t] || q.t === 'LOOK');
-        if (editBox.hidden) return;
-        editBox.innerHTML = '<p class="code-if-edit-h"><span class="piece cpiece">' + pieceSvg(q) + '</span>' + tr('code.' + k) + '</p>';
-        const sideRefresh = () => { editBox.querySelector('.piece').innerHTML = pieceSvg(q); refresh(); };
-        const inner = document.createElement('div');
-        editBox.appendChild(inner);
-        fillPopup(inner, q, sideRefresh, (q2) => fits(Object.assign({}, d, { [k]: q2 })));
-        editBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      };
-      const sync = () => {
-        body.querySelectorAll('.sensor').forEach((b) => b.classList.toggle('on', b.dataset.s === d.sensor));
-        ['yes', 'no'].forEach((k) => body.querySelectorAll('[data-side="' + k + '"] .code-opt').forEach((b) =>
-          b.classList.toggle('on', (d[k] ? d[k].t : '') === b.dataset.t)));
-      };
+      const sync = () => body.querySelectorAll('.sensor').forEach((b) => b.classList.toggle('on', b.dataset.s === d.sensor));
       body.querySelectorAll('.sensor').forEach((b) => b.addEventListener('click', () => { d.sensor = b.dataset.s; sync(); refresh(); sfx.tap(); say(tr('code.p.' + d.sensor)); }));
-      ['yes', 'no'].forEach((k) => body.querySelectorAll('[data-side="' + k + '"] .code-opt').forEach((b) => b.addEventListener('click', () => {
-        // Tapping the piece already picked just opens its settings again.
-        if (d[k] && d[k].t === b.dataset.t) { edit(k); sfx.tap(); return; }
-        const q = b.dataset.t ? newPiece(b.dataset.t) : null;
-        if (!fits(Object.assign({}, d, { [k]: q }))) { hmm(tr('code.bug.moves')); return; }
-        d[k] = q; sync(); refresh(); sfx.tap();
-        edit(k);
-        say(tr('code.' + k) + ': ' + (q ? pieceName(q) : tr('code.nothing')));
-      })));
       sync();
     } else if (SETTINGS[t]) {
       slider(body, d, fits, refresh);
@@ -1440,11 +1496,11 @@
 
   // Lights up the piece running now (and the loop's round, like "2/4").
   function mark(i, row, loop) {
-    const box = row === 'bump' ? bumpEl : row ? programEl : screen;
+    const box = row ? rowEl(row) : screen;
     box.querySelectorAll('.cpiece.running').forEach((el) => el.classList.remove('running'));
-    if (row !== 'bump') programEl.querySelectorAll('.code-band .round').forEach((el) => el.remove());
+    if (!row || row === 'main') programEl.querySelectorAll('.code-band .round').forEach((el) => el.remove());
     if (i == null) return;
-    const el = (row === 'bump' ? bumpEl : programEl).querySelector('.cpiece[data-row="' + row + '"][data-i="' + i + '"]');
+    const el = rowEl(row).querySelector('.cpiece[data-row="' + row + '"][data-i="' + i + '"]');
     if (el) {
       el.classList.add('running');
       el.classList.remove('done');
@@ -1460,11 +1516,11 @@
     }
   }
   function markDone(i, row) {
-    const el = (row === 'bump' ? bumpEl : programEl).querySelector('.cpiece[data-row="' + row + '"][data-i="' + i + '"]');
+    const el = rowEl(row).querySelector('.cpiece[data-row="' + row + '"][data-i="' + i + '"]');
     if (el) el.classList.add('done');
   }
   function clearMarks() {
-    screen.querySelectorAll('.cpiece.done, .code-if-side.picked').forEach((el) => el.classList.remove('done', 'picked'));
+    screen.querySelectorAll('.cpiece.done, .code-branch.picked, .code-branch.off').forEach((el) => el.classList.remove('done', 'picked', 'off'));
   }
 
   // A program problem: one signal, a curious "hmm" and a "?" (never a sad face).
@@ -1564,7 +1620,7 @@
         // A real Roversa listens with its own sensors: wait until it has.
         if (run.real) {
           run.limit = p.limit || 20;
-          await ROBOT.waitItemDone(run.k, run.limit * 1000 + 15000);
+          await ROBOT.waitItemDone(run.ri, run.limit * 1000 + 15000);
           restoreLeds();
           return;
         }
@@ -1575,22 +1631,63 @@
       }
       case 'IF': {
         animateLeds(FRAMES[p.sensor]);
-        // A real Roversa listens and says which side it picked (PICK).
-        const heard = run.real
-          ? await ROBOT.waitPick(run.real.picks++, (p.limit || 20) * 1000 + 15000)
+        const real = run.real;
+        // A real Roversa listens and says which branch it runs (PICK).
+        const heard = real
+          ? await ROBOT.waitPick(real.picks++, (p.limit || 20) * 1000 + 15000)
           : await waitSensor(p.sensor, (p.limit || 20) * 1000);
         restoreLeds();
         if (run.stop || heard === null) return;
-        const q = heard ? p.yes : p.no;
-        const el = programEl.querySelector('.cpiece[data-row="main"][data-i="' + run.at + '"]');
-        const wrap = el && el.parentElement.classList.contains('code-if') ? el.parentElement : null;
-        if (wrap) wrap.querySelectorAll('.code-if-side').forEach((s) => s.classList.toggle('picked', s.classList.contains(heard ? 'yes' : 'no')));
-        say(tr(heard ? 'code.yes' : 'code.no'));
-        if (q) await doPiece(q);
+        // This If's branches show under the algorithm: the one that runs
+        // lights up piece by piece, the other is dimmed.
+        const row = heard ? 'then' : 'else';
+        openIf = p;
+        renderBranches();
+        branchBox.querySelectorAll('.code-branch').forEach((b, k) => {
+          b.classList.toggle('picked', (k === 0) === heard);
+          b.classList.toggle('off', (k === 0) !== heard);
+        });
+        say(tr(heard ? 'code.if' : 'code.else'));
+        const list = p[row] || [];
+        for (let j = 0; j < list.length && !run.stop; j++) {
+          await branchStep(real);
+          if (run.stop) break;
+          mark(j, row);
+          say(pieceName(list[j]));
+          await doPiece(list[j]);
+          if (!run.stop || run.finished) markDone(j, row);
+          await sleep(PAUSE_MS);
+        }
+        mark(null, row);
         return;
       }
       default:
     }
+  }
+
+  // Before each piece of an If's branch: in step mode a step of its own,
+  // and with a real Roversa that runs If / Else ("ifelse"), the robot's
+  // next piece (its own STEP line, and its PAUSE in step mode). Firmware
+  // before If / Else runs a one-piece branch inside the If, with no line.
+  async function branchStep(real) {
+    if (real && !real.ifelse) return;
+    if (run.stepping) {
+      await new Promise((res) => { run.gate = res; });
+      run.gate = null;
+      if (run.stop) return;
+    }
+    if (!real) return;
+    run.extra++;
+    run.ri++;
+    if (real.stepMode) {
+      do await ROBOT.waitPause(run.ri - 1, 30000, real.bumpsShown);
+      while (await followBumps(real) && !run.stop);
+      if (run.stop) return;
+      if (run.stepping) ROBOT.next();
+      else { ROBOT.resume(); real.stepMode = false; }
+    }
+    do await ROBOT.waitItem(run.ri, 30000, real.bumpsShown);
+    while (await followBumps(real) && !run.stop);
   }
 
   // ---------- Running on a real Roversa ----------
@@ -1618,14 +1715,20 @@
   // and its no side, Z for nothing).
   function robotSteps(p) {
     if (p.t !== 'IF') return [robotStep(p)];
-    const side = (q) => (q ? robotStep(q) : 'Z');
-    return ['Q' + (p.sensor === 'SHADOW' ? 'H' : 'C') + (p.limit || 20), side(p.yes), side(p.no)];
+    const q = 'Q' + (p.sensor === 'SHADOW' ? 'H' : 'C') + (p.limit || 20);
+    const a = p.then || [], b = p.else || [];
+    // If / Else (#148): the branch lengths, then the branches' steps.
+    if (ROBOT && ROBOT.info && ROBOT.info.caps.includes('ifelse')) return [q + ',' + a.length + ',' + b.length].concat(a.map(robotStep), b.map(robotStep));
+    // Older firmware: one step for each branch, Z for nothing.
+    return [q, a[0] ? robotStep(a[0]) : 'Z', b[0] ? robotStep(b[0]) : 'Z'];
   }
 
   // ---------- Algorithms as text (the ?test panel, js/code-tests.js) ----------
   // One line in the robot's step codes (roversa-firmware #46), with names
   // for pictures and sounds, and drawings as MakeCode's grid: "F3 R1 F1", "O3 Pheart W1 PheartSmall W1 N",
-  // "QC20 F1 E1" (yes or no: clap, yes side, no side, Z for nothing).
+  // "QC20 (F2 Pheart) (B1 Ssad)" (If / Else: clap, then the if branch and
+  // the else branch in brackets, () for nothing; "QC20 F1 E1", one piece
+  // each with Z for nothing, also works).
   // Everything after "|" is the bump rule: "F3 E1 | B1 Sgiggle".
   // A count of 1 can be left out, and so can a sound's ",1".
   const findId = (ids, name) => ids.find((id) => id.toLowerCase() === name.toLowerCase());
@@ -1676,24 +1779,35 @@
   // every piece used. Throws an Error with a message to show.
   function fromText(text) {
     const [mainText, ruleText] = String(text).split('|');
-    const toks = (t) => (t || '').trim().split(/[\s;]+/).filter(Boolean);
+    const toks = (t) => (t || '').replace(/[()]/g, ' $& ').trim().split(/[\s;]+/).filter(Boolean);
     const levelFor = (list) => list.reduce((lv, p) => Math.max(lv, levelOf(p.t === 'SOUND' && p.snd === 'beep' ? 'BEEP' : p.t) || 1), 1);
     const read = (tokList, lv) => {
       const out = [];
       for (let i = 0; i < tokList.length; i++) {
+        if (tokList[i] === '(' || tokList[i] === ')') throw new Error(tr('code.test.bad', { tok: tokList[i] }));
         const p = pieceFromText(tokList[i], lv);
         if (p.t === 'Z') throw new Error(tr('code.test.bad', { tok: tokList[i] }));
         if (p.t === 'IF') {
-          const side = () => {
+          // A branch: pieces in brackets, or one piece (Z for nothing).
+          const branch = () => {
             const tok = tokList[++i];
             if (tok == null) throw new Error(tr('code.test.sides'));
-            const q = pieceFromText(tok, lv);
-            if (q.t === 'Z') return null;
-            if (!['F', 'B', 'L', 'R', 'SOUND', 'LOOK', 'STOP'].includes(q.t)) throw new Error(tr('code.test.sides'));
-            return q;
+            const one = (t) => {
+              const q = pieceFromText(t, lv);
+              if (q.t !== 'Z' && !BRANCH.includes(q.t)) throw new Error(tr('code.test.sides'));
+              return q;
+            };
+            if (tok !== '(') { const q = one(tok); return q.t === 'Z' ? [] : [q]; }
+            const list = [];
+            while (tokList[++i] !== ')') {
+              if (tokList[i] == null || tokList[i] === '(') throw new Error(tr('code.test.sides'));
+              const q = one(tokList[i]);
+              if (q.t !== 'Z') list.push(q);
+            }
+            return list;
           };
-          p.yes = side();
-          p.no = side();
+          p.then = branch();
+          p.else = branch();
         }
         out.push(p);
       }
@@ -1705,7 +1819,8 @@
     const main = read(toks(mainText), level);
     const bump = rule ? read(rule, level) : null;
     if (bump && bump.some((p) => !SIMPLE.includes(p.t))) throw new Error(tr('code.bug.bumpOnly'));
-    if (main.length + (bump ? bump.length : 0) > MAX_PIECES) throw new Error(tr('code.bug.full'));
+    const inIfs = main.reduce((n, p) => n + (p.t === 'IF' ? p.then.length + p.else.length : 0), 0);
+    if (main.length + inIfs + (bump ? bump.length : 0) > MAX_PIECES) throw new Error(tr('code.bug.full'));
     return { level, main, bump };
   }
   function pieceText(p) {
@@ -1718,7 +1833,8 @@
   }
   // The level's algorithm (and bump rule) as text.
   function toText() {
-    const main = prog().map((p) => (p.t === 'IF' ? ['Q' + (p.sensor === 'SHADOW' ? 'H' : 'C') + (p.limit || 20), pieceText(p.yes), pieceText(p.no)].join(' ') : pieceText(p))).join(' ');
+    const branch = (list) => '(' + (list || []).map(pieceText).join(' ') + ')';
+    const main = prog().map((p) => (p.t === 'IF' ? ['Q' + (p.sensor === 'SHADOW' ? 'H' : 'C') + (p.limit || 20), branch(p.then), branch(p.else)].join(' ') : pieceText(p))).join(' ');
     return bumpOn() ? main + ' | ' + state.bump.map(pieceText).join(' ') : main;
   }
   // Puts an algorithm from text on the screen, at its level.
@@ -1802,7 +1918,7 @@
       if (ROBOT.info.caps.includes('steps')) {
         const rule = bumpOn() && state.bump.length ? state.bump.map(robotStep) : [];
         await ROBOT.runSteps(list.flatMap(robotSteps), { step: stepping, rule });
-        return { steps: true, stepMode: stepping, picks: 0, bumpsShown: 0, moves: ROBOT.info.caps.includes('moves') };
+        return { steps: true, stepMode: stepping, picks: 0, bumpsShown: 0, moves: ROBOT.info.caps.includes('moves'), ifelse: ROBOT.info.caps.includes('ifelse') };
       }
       // Firmware 3.2: moves only, one letter per move.
       const first = [];
@@ -1904,13 +2020,14 @@
     bubble = null;
     resetRobot();
     clearMarks();
-    run = { stop: false, stepping, gate: null, moves: 0, bumping: false, at: -1, real };
+    run = { stop: false, stepping, gate: null, moves: 0, bumping: false, at: -1, real, extra: 0, ri: 0 };
     if (!state.view) screen.classList.add('code-peek');
     renderButtons();
     const items = [...plan(list)];
     for (let k = 0; k < items.length && !run.stop; k++) {
       const it = items[k];
-      run.k = k;
+      // The robot's piece number: Ifs' branch pieces come in between.
+      const ri = run.ri = k + run.extra;
       if (run.stepping && k > 0) {
         await new Promise((res) => { run.gate = res; });
         run.gate = null;
@@ -1920,14 +2037,14 @@
       // run the next one, or (Go pressed while stepping) carry on without
       // pausing. (NEXT before the robot is waiting would be refused.)
       if (k > 0 && real && real.stepMode) {
-        do await ROBOT.waitPause(k - 1, 30000, real.bumpsShown);
+        do await ROBOT.waitPause(ri - 1, 30000, real.bumpsShown);
         while (await followBumps(real) && !run.stop);
         if (run.stop) break;
         if (run.stepping) ROBOT.next();
         else { ROBOT.resume(); real.stepMode = false; }
       }
       if (real) {
-        await keepUp(real, k, it);
+        await keepUp(real, ri, it);
         if (run.stop) break;
       }
       run.at = it.i;
@@ -1941,7 +2058,7 @@
         // A new round of a loop starts with its pieces lit again.
         if (it.p.t === 'LOOP') {
           const band = programEl.querySelector('.code-band[data-at="' + it.i + '"]');
-          if (band) band.querySelectorAll('.cpiece.done, .code-if-side.picked').forEach((el) => el.classList.remove('done', 'picked'));
+          if (band) band.querySelectorAll('.cpiece.done').forEach((el) => el.classList.remove('done'));
         }
         await sleep(250);
       }

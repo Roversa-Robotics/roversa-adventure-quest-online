@@ -791,13 +791,17 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 }
 /* A yes/no choice: the piece, then what happens for yes and for no. */
 .code-if { display: inline-flex; align-items: center; margin-right: 6px; }
-.code-if-sides { display: flex; flex-direction: column; gap: 3px; margin-left: 2px; }
-.code-if-side { display: flex; align-items: center; gap: 4px; padding: 1px 4px; border-radius: 6px; }
-.code-if-side em { font: 700 11px var(--body); font-style: normal; color: var(--muted); min-width: 1.8em; }
-.code-if-side .mini { display: block; width: calc(var(--piece) * 0.5); height: calc(var(--piece) * 0.42); }
-.code-if-side .mini svg { width: 100%; height: 100%; display: block; }
-.code-if-side .mini.none { border: 2px dashed rgba(255, 255, 255, 0.3); border-radius: 6px; width: calc(var(--piece) * 0.38); }
-.code-if-side.picked { background: rgba(251, 189, 39, 0.35); }
+.code-if-counts { display: flex; flex-direction: column; gap: 2px; margin-left: 4px; }
+.code-if-count { display: flex; align-items: baseline; gap: 4px; font: 700 11px var(--body); color: var(--muted); }
+.code-if-count em { font-style: normal; min-width: 2.4em; }
+.code-if-count b { color: #fff; font-size: 13px; }
+.cpiece.open svg { filter: drop-shadow(0 0 7px var(--yellow)); }
+/* The open If's branches (#148), under the algorithm. */
+.code-branches { margin-top: 10px; display: grid; gap: 8px; }
+.code-branch { padding-left: 10px; border-left: 4px solid #1f9d8a; border-radius: 2px; }
+.code-branch .code-label { color: #7fe0cf; margin-bottom: 4px; }
+.code-branch.off { opacity: 0.4; }
+.code-branch.picked .code-label { color: var(--yellow); }
 .code-pool { display: flex; flex-wrap: wrap; gap: 12px 10px; align-items: center; }
 .code-pool .piece { margin-left: 0; }
 .cpiece.said svg { filter: drop-shadow(0 0 8px var(--yellow)); }
@@ -886,12 +890,6 @@ canvas.code-obst { display: block; width: 40px; height: 40px; image-rendering: p
 .code-cell.on { background: #ff4a3a; box-shadow: 0 0 8px #ff4a3a; }
 .code-choices.sensors .code-opt { padding: 4px; }
 .code-choices.sensors svg { width: 76px; height: 63px; display: block; }
-.code-if-pick { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: 14px; }
-.code-if-pick em { width: 100%; font: 700 15px var(--body); font-style: normal; color: var(--yellow); }
-.code-if-edit { margin-top: 14px; padding: 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.22); }
-.code-if-edit-h { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 4px; font: 700 15px var(--body); color: var(--yellow); }
-.code-if-edit-h .piece { width: 54px; height: 45px; margin: 0; cursor: default; }
-.code-if-edit .code-choices.pics { max-height: 170px; }
 .code-opt.small { width: 52px; height: 46px; padding: 2px; }
 .code-opt.small svg { width: 100%; height: 100%; display: block; }
 .code-opt.small.none { border-style: dashed; }

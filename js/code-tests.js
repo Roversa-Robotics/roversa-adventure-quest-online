@@ -23,15 +23,18 @@
     { n: 14, name: 'Wait for shadow', text: 'H20 E1', expect: 'Wait a second, then hold a flat hand a few cm over the robot\u2019s LEDs, covering the top row (the only row that senses light): it beeps. Try bright and dim spots.' },
     { n: 15, name: 'Picture comes back', text: 'Pheart C20', expect: 'Clap: the heart is back after the animation.' },
     { n: 16, name: 'Keypad Stop while listening', text: 'C30', expect: 'Press Stop on the keypad during the wait: stops at once.' },
-    { n: 17, name: 'Yes or no (clap)', text: 'QC20 F1 Sbeep', expect: 'Clap: yes side lights, the robot drives. No clap: after 20 s the no side lights and it beeps.' },
-    { n: 17, name: 'Yes or no (shadow)', text: 'QH20 F1 Sbeep', expect: 'Hand over the top row of LEDs: drives. Nothing: after 20 s, beeps.' },
-    { n: 17, name: 'Yes or no (empty yes side)', text: 'QC20 Z Sbeep', expect: 'Clap: nothing happens. No clap: beeps.' },
+    { n: 17, name: 'If / Else (clap)', text: 'QC20 (F1) (E1)', expect: 'Clap: the If branch lights, the robot drives. No clap: after 20 s the Else branch lights and it beeps.' },
+    { n: 17, name: 'If / Else (shadow)', text: 'QH20 (F1) (E1)', expect: 'Hand over the top row of LEDs: drives. Nothing: after 20 s, beeps.' },
+    { n: 17, name: 'If / Else (empty If branch)', text: 'QC20 () (E1)', expect: 'Clap: nothing happens. No clap: beeps.' },
+    { n: 17, name: 'If / Else (longer branches)', text: 'F1 QC20 (F1 R1 F1 Pheart) (B1 Ssad) E1', expect: 'Clap: forward, right, forward, heart, then a beep; each branch piece lights in turn and the turn lines up with the moves. No clap: back, sad, beep.' },
+    { n: 17, name: 'If / Else (sensor in a branch)', text: 'QC20 (H20 E1) (E2)', expect: 'Clap, then a shadow over the top row: one beep. No clap: two beeps.' },
+    { n: 17, name: 'If / Else inside a loop', text: 'O2 QC20 (F1) (L1) N', expect: 'Listens twice. Each time: clap drives forward, no clap turns left.' },
     { n: 18, name: 'Bump rule', text: 'F3 E1 | B1 Sgiggle', expect: 'One square from a wall. On the 2nd move: splat, bump animation, rule pieces light as the robot does them, then the 3rd move (may bump again) and a beep.' },
     { n: 19, name: 'Stop in the rule', text: 'F5 E1 | Shappy X', expect: 'Toward a wall. After the bump: happy, then it ends without beeping.' },
     { n: 20, name: 'Bump during the rule', text: 'F5 | F2', expect: 'The rule drives back into the wall: that move stops, the rule doesn\u2019t start over.' },
     { n: 21, name: 'Bump stop Off + a rule', text: 'F3 E1 | B1 Sgiggle', expect: 'Settings > Bump stop Off: the rule still runs. Then load 22 (no rule): drives into the wall without stopping.' },
     { n: 22, name: 'No rule (Bump stop On)', text: 'F5', expect: 'Into a wall: the program ends, as in #31.' },
-    { n: 23, name: 'Step mode with sensors', text: 'QC20 F1 Z E1', expect: 'Press ▶| (step): pauses after the yes/no (and its side); ▶| beeps.' },
+    { n: 23, name: 'Step mode with If / Else', text: 'QC20 (F1 R1) () E1', expect: 'Press ▶| (step): it listens and pauses; clap, then ▶| drives, ▶| turns, ▶| beeps (one piece per step, branch pieces included).' },
   ];
 
   const params = new URLSearchParams(location.search || location.hash.replace(/^[^?]*/, ''));

@@ -201,6 +201,17 @@
         <div class="panel code-panel">
           <div class="panel-label code-label" data-i18n="code.program">Program</div>
           <div id="code-program" class="code-row" data-row="main"></div>
+          <!-- The selected If's two branches (#148), built by js/code.js. -->
+          <div id="code-branches" class="code-branches" hidden>
+            <div class="code-branch">
+              <div class="panel-label code-label" id="code-then-label"></div>
+              <div id="code-then-row" class="code-row" data-row="then"></div>
+            </div>
+            <div class="code-branch">
+              <div class="panel-label code-label" data-i18n="code.else">Else</div>
+              <div id="code-else-row" class="code-row" data-row="else"></div>
+            </div>
+          </div>
           <div id="code-bump" class="code-bump" hidden>
             <div class="panel-label code-label" data-i18n="code.p.BUMP">When Roversa bumps</div>
             <div id="code-bump-row" class="code-row" data-row="bump"></div>
