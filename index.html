@@ -29,6 +29,15 @@
        data (see README). Only on the real site (quest.roversa.com, and the old
        github.io address until it redirects), so previews and local copies
        aren't counted. -->
+  <!-- Preview banner: anywhere but the real site (Cloudflare previews of a
+       branch, the pages.dev address, a local copy), a strip at the top of
+       every screen says this is a preview and links to quest.roversa.com, and
+       the tab title (so bookmarks too) starts with "Preview". The old
+       github.io address isn't counted: it sends visitors on (js/move.js). -->
+  <script>
+    window.ROVERSA_PREVIEW = ['quest.roversa.com', 'roversa-robotics.github.io'].indexOf(location.hostname) < 0;
+    if (window.ROVERSA_PREVIEW) document.documentElement.classList.add('is-preview');
+  </script>
   <script>
     if (['quest.roversa.com', 'roversa-robotics.github.io'].indexOf(location.hostname) >= 0) {
       var cf = document.createElement('script');
@@ -40,6 +49,10 @@
   </script>
 </head>
 <body>
+  <div id="preview-banner" class="preview-banner" role="note">
+    <b data-i18n="preview.tag">Preview</b>
+    <span data-i18n-html="preview.text">This is a test version. The real game is at <a href="https://quest.roversa.com/">quest.roversa.com</a></span>
+  </div>
   <!-- Title screen -->
   <section id="screen-title" class="screen active">
     <div class="corner-tools">
