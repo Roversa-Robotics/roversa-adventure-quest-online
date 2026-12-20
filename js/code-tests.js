@@ -40,7 +40,7 @@
   const params = new URLSearchParams(location.search || location.hash.replace(/^[^?]*/, ''));
   if (!params.has('test')) return;
   const CODE = globalThis.RoversaCode;
-  const anchor = document.querySelector('#code-robot-note');
+  const anchor = document.querySelector('#code-nope');
   if (!CODE || !CODE.loadText || !anchor) return;
 
   const box = document.createElement('div');

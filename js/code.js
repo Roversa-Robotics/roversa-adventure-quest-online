@@ -817,6 +817,7 @@
   // Clear feedback for a piece that can't go somewhere: the hmm, the
   // message on screen (and read aloud), and the row shakes in red.
   const nopeEl = $('#code-nope');
+  const robotNoteEl = $('#code-robot-note');
   let nopeTimer = null;
   function nope(text, row) {
     hmm(text);
@@ -900,6 +901,12 @@
     screen.classList.remove('code-l1', 'code-l2', 'code-l3', 'code-l4');
     screen.classList.add('code-l' + state.level);
     screen.classList.toggle('code-noview', !state.view);
+    // Robot messages go under the map, or under the algorithm when the map
+    // is hidden (Robot view off).
+    const noteHome = state.view ? $('#code-view') : nopeEl.parentNode;
+    if (robotNoteEl.parentNode !== noteHome) {
+      if (state.view) noteHome.appendChild(robotNoteEl); else nopeEl.after(robotNoteEl);
+    }
     if (!bumpOn() && target === 'bump') target = 'main';
     if (!ifOpen()) openIf = null;
     if (!openIf && isBranch(target)) target = 'main';
@@ -2007,7 +2014,6 @@
     return list.flatMap(robotSteps).length + (bumpOn() && state.bump.length ? state.bump.length : 0);
   }
 
-  const robotNoteEl = $('#code-robot-note');
   function robotNote(text, kind) {
     robotNoteEl.hidden = !text;
     robotNoteEl.textContent = text || '';
