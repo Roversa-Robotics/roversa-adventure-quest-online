@@ -969,6 +969,7 @@
 
   // Titles and button words on the game screen that depend on the mode and language.
   function syncGameText() {
+    $('#btn-quest-help').hidden = game.mode !== 'quest';
     if (game.mode === 'level') {
       $('#game-title').textContent = game.level.random ? tr('rand.title.' + game.level.random)
         : (game.level.stages ? '\u2605' : (game.levelIndex + FIRST_NUM) + '.') + ' ' + I18N.levelText(game.levelIndex, game.level).name;
@@ -2603,6 +2604,17 @@
     openModal('<h3>' + tr('rsetup.stepsTitle') + '</h3><ol class="robot-steps">' + keys.map((k) => '<li>' + tr(k) + '</li>').join('') + '</ol>' +
       '<div class="choices"><button class="btn green" type="button" id="btn-help-ok">' + tr('rsetup.helpOk') + '</button></div>');
     $('#btn-help-ok').addEventListener('click', () => { SND.tap(); closeModal(); });
+  }));
+
+  // Dice Quest's rules, in a pop-up (Tom): from the setup page's "How to
+  // play" link and the ? in the game's top bar. Read aloud reads all of it.
+  document.querySelectorAll('.btn-quest-help').forEach((hb) => hb.addEventListener('click', () => {
+    SND.tap();
+    const rules = $('#quest-rules');
+    openModal('<div class="quest-rules"><h3>' + tr('quest.howTo') + '</h3>' + rules.innerHTML + '</div>' +
+      '<div class="choices"><button class="btn green" type="button" id="btn-quest-help-ok">' + tr('rsetup.helpOk') + '</button></div>');
+    $('#btn-quest-help-ok').addEventListener('click', () => { SND.tap(); closeModal(); });
+    say(tr('quest.howTo') + '. ' + rules.textContent.replace(/\s+/g, ' ').trim());
   }));
 
   // Dice Quest's "Play on a Roversa Robot": straight to Roll 5 with a robot

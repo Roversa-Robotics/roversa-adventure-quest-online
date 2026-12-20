@@ -111,18 +111,23 @@
     </header>
     <div class="setup">
       <p class="quest-tagline" data-i18n="quest.tagline">Roll the dice. Create an algorithm. Find the treasure!</p>
-      <p data-i18n="quest.goal">Be the first robot to collect all three treasures to win!</p>
-      <p class="small" data-i18n="quest.turn">Each turn, roll 5 virtual dice and arrange the resulting puzzle piece commands into an algorithm to guide Roversa toward a treasure on the map. You must use all 5 commands, but you can arrange them in any order.</p>
-      <h4 data-i18n="quest.special">Special puzzle pieces:</h4>
-      <ul class="special-pieces">
-        <li><span class="piece-pic" data-piece="W" role="img" aria-label="Green Roversa logo" data-i18n-attr="aria-label:quest.wildPiece"></span><span data-i18n="quest.wild">Wild! Use it as any arrow command.</span></li>
-        <li><span class="piece-pic" data-piece="P" role="img" aria-label="Red ROVERSA word" data-i18n-attr="aria-label:quest.repeatPiece"></span><span data-i18n="quest.repeat">Repeat the command immediately before it.</span></li>
-      </ul>
-      <p class="small" data-i18n="quest.offMap">Watch out! If Roversa drives off the map, it returns to the start.</p>
-      <h3 data-i18n="quest.howMany">How many players?</h3>
+      <p class="quest-howto"><button class="link-btn btn-quest-help" type="button"><span aria-hidden="true">&#10067;</span> <span data-i18n="quest.howTo">How to play</span></button></p>
+      <!-- The rules live here, hidden, so they get translated and their pieces
+           drawn; the "How to play" pop-up (here and in the game) copies them. -->
+      <div id="quest-rules" hidden>
+        <p data-i18n="quest.goal">Be the first robot to collect all three treasures to win!</p>
+        <p class="small" data-i18n="quest.turn">Each turn, roll 5 virtual dice and arrange the resulting puzzle piece commands into an algorithm to guide Roversa toward a treasure on the map. You must use all 5 commands, but you can arrange them in any order.</p>
+        <h4 data-i18n="quest.special">Special puzzle pieces:</h4>
+        <ul class="special-pieces">
+          <li><span class="piece-pic" data-piece="W" role="img" aria-label="Green Roversa logo" data-i18n-attr="aria-label:quest.wildPiece"></span><span data-i18n="quest.wild">Wild! Use it as any arrow command.</span></li>
+          <li><span class="piece-pic" data-piece="P" role="img" aria-label="Red ROVERSA word" data-i18n-attr="aria-label:quest.repeatPiece"></span><span data-i18n="quest.repeat">Repeat the command immediately before it.</span></li>
+        </ul>
+        <p class="small" data-i18n="quest.offMap">Watch out! If Roversa drives off the map, it returns to the start.</p>
+      </div>
+      <h3 data-i18n="quest.howMany">How do you want to play?</h3>
       <div class="menu row">
         <button class="btn big red" data-players="1" data-i18n="players.1">1 Player</button>
-        <button class="btn big blue" data-players="2" data-i18n="players.2">2 Players</button>
+        <button class="btn big blue" data-players="2" data-i18n="players.2">2 Players on One Device</button>
       </div>
       <div class="menu">
         <button class="btn big orange ai-btn" id="btn-ai" type="button">
@@ -272,6 +277,7 @@
     <header class="bar">
       <button class="icon-btn" id="btn-back" aria-label="Back" data-i18n-attr="aria-label:back">&#9664;</button>
       <h2 id="game-title">Level</h2>
+      <button class="icon-btn btn-quest-help" id="btn-quest-help" type="button" hidden aria-label="How to play" title="How to play" data-i18n-attr="aria-label:quest.howTo; title:quest.howTo">?</button>
       <button class="icon-btn btn-robot" id="btn-robot" type="button" hidden aria-label="Connect a real Roversa" title="Connect a real Roversa" data-i18n-attr="aria-label:robot.connect; title:robot.connect"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button class="icon-btn btn-voice" type="button" aria-label="Read aloud" title="Read aloud" data-i18n-attr="aria-label:readAloud; title:readAloud">&#128172;</button>
       <button class="icon-btn btn-sound" type="button" aria-label="Sound on or off" data-i18n-attr="aria-label:sound">&#9835;</button>
