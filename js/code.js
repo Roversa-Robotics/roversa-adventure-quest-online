@@ -1786,6 +1786,7 @@
         animateLeds(FRAMES[p.t]);
         // A real Roversa listens with its own sensors: wait until it has.
         if (run.real) {
+          run.sensor = p.t;
           run.limit = p.limit || 20;
           await ROBOT.waitItemDone(run.ri, run.limit * 1000 + 15000);
           restoreLeds();
@@ -1793,7 +1794,7 @@
         }
         const heard = await waitSensor(p.t, (p.limit || 20) * 1000);
         restoreLeds();
-        if (!heard && !run.stop) await bug(tr('code.bug.timeout', { n: p.limit || 20 }));
+        if (!heard && !run.stop) await bug(tr(p.t === 'SHADOW' ? 'code.bug.noShadow' : 'code.bug.noClap'));
         return;
       }
       case 'IF': {
@@ -2146,7 +2147,7 @@
         // the screen stops there too.
         if (!run.stop) {
           if (real.bug && !bubble) {
-            bug(real.bug === 'TIMEOUT' ? tr('code.bug.timeout', { n: run.limit || 20 })
+            bug(real.bug === 'TIMEOUT' ? tr(run.sensor === 'SHADOW' ? 'code.bug.noShadow' : 'code.bug.noClap')
               : tr(real.bug === 'MOVES' ? 'code.bug.moves' : 'code.bug.end'));
           }
           stop();
