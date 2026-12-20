@@ -585,6 +585,15 @@
   }
   requestAnimationFrame(drawBoard);
 
+  // The lights sit over the map's corner but let taps through to the
+  // squares under them (Tom). While editing, pointing at them fades them so
+  // the squares show; while running they stay solid.
+  const fadeLeds = (on) => ledsEl.classList.toggle('see-through', on);
+  board.addEventListener('pointermove', (e) => {
+    const r = ledsEl.getBoundingClientRect();
+    fadeLeds(!run && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom);
+  });
+  board.addEventListener('pointerleave', () => fadeLeds(false));
   // Tap a square to put an obstacle there, switch it, or take it away (not while running).
   board.addEventListener('click', (e) => {
     if (run || !view) return;

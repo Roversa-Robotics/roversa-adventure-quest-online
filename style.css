@@ -749,6 +749,9 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
   aspect-ratio: 1; line-height: 0;
 }
 .code-leds i { background: #36363b; border-radius: 2px; }
+.code-leds { pointer-events: none; transition: opacity 0.15s; }
+.code-leds.see-through { opacity: 0.25; }
+.code-running .code-leds { opacity: 1; }
 .code-leds i.lit { background: var(--lit); box-shadow: 0 0 6px var(--lit); }
 /* Robot view off: the program gets the whole screen, and the map slides in
    only while the program runs. */
