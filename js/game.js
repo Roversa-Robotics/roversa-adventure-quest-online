@@ -2602,6 +2602,7 @@
     const kind = deviceKind();
     const keys = ['rsetup.step.on', 'rsetup.step.bt.' + (['android', 'mac', 'windows', 'chromebook', 'ios'].includes(kind) ? kind : 'other'), 'rsetup.step.pick', 'rsetup.step.locked'];
     openModal('<h3>' + tr('rsetup.stepsTitle') + '</h3><ol class="robot-steps">' + keys.map((k) => '<li>' + tr(k) + '</li>').join('') + '</ol>' +
+      '<p class="robot-firmware">' + tr('rsetup.firmware') + '</p>' +
       '<div class="choices"><button class="btn green" type="button" id="btn-help-ok">' + tr('rsetup.helpOk') + '</button></div>');
     $('#btn-help-ok').addEventListener('click', () => { SND.tap(); closeModal(); });
   }));

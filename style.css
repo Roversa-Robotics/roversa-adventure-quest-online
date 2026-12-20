@@ -259,6 +259,8 @@ h1 span { color: var(--yellow); text-shadow: 3px 3px 0 var(--edge); }
 .robot-steps li { margin-bottom: 8px; }
 .robot-steps[hidden] { display: none; }
 .modal-box .robot-steps { font-size: 16px; }
+.robot-firmware { font-size: 15px; line-height: 1.5; color: var(--muted); max-width: 30em; margin: 4px auto 14px; }
+.robot-firmware a { color: #ffda86; font-weight: 700; }
 .robot-help { margin: 4px 0 14px; }
 .link-btn { background: none; border: 0; padding: 6px 4px; color: #9fc3ff; text-decoration: underline; font-size: 17px; font-weight: 600; }
 .link-btn[hidden] { display: none; }

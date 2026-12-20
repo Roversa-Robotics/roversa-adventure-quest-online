@@ -11,6 +11,7 @@
   const CLASSROOM_URL = 'https://www.roversa.com/adventure-quest.html';
   const LICENSE_URL = 'https://creativecommons.org/licenses/by-nc-sa/4.0/';
   // A link that opens outside the game, with a hint for screen readers.
+  const FIRMWARE_URL = 'https://www.roversa.com/classroom/tune/firmware/';
   const outLink = (url, text, hint) => `<a href="${url}" target="_blank" rel="noopener">${text}<span class="sr-only"> (${hint})</span></a>`;
 
   const STRINGS = {
@@ -90,6 +91,7 @@
       'rsetup.step.bt.ios': 'Make sure Bluetooth is on, and let this browser use it if it asks.',
       'rsetup.step.bt.other': 'Make sure Bluetooth is on.',
       'rsetup.step.pick': 'Press <b>Connect Roversa</b>, pick your robot from the list (it shows as <b>Roversa</b> plus 3 letters; hold the logo and press Stop on the robot to see them), and press <b>Pair</b> or <b>Connect</b>.',
+      'rsetup.firmware': `Bluetooth needs the latest firmware on your Roversa. ${outLink(FIRMWARE_URL, 'Get the latest firmware', 'opens a new page')}.`,
       'rsetup.step.locked': 'If your robot is <b>Locked</b> (a closed padlock in its Bluetooth menu), it then flashes ▶. Press <b>Play</b> on the robot within 15 seconds.',
       'rsetup.lock.title': 'Press ▶ on {name}',
       'rsetup.lock.body': 'This robot is Locked. Press the green <b>Play</b> button on it so it knows you are next to it. It flashes the Bluetooth sign and then Play while it waits.',
@@ -159,7 +161,7 @@
       'cq.tagline': 'Build algorithms with loops, sounds, pictures and sensors!',
       'cq.intro': 'Code Quest has four levels. Start with moves and beeps, then add loops, sounds and pictures, then pieces that wait for a clap or a shadow. Play on the screen, or connect a real Roversa over Bluetooth and it runs your algorithm too.',
       'cq.open': 'Open Code Quest',
-      'cq.openDesc': 'You can connect a robot later too, with the Bluetooth button at the top.',
+      'cq.openDesc': 'You can connect Roversa anytime using the Bluetooth button at the top.',
       'cq.promo': 'Ready to do more?', 'cq.promoLink': 'Check out Code Quest.',
       'dice.robot': 'Play on a Roversa Robot',
       'dice.robotIntro': 'Roll 5 puzzle pieces and put them in any order. Connect your Roversa over Bluetooth: your algorithm drives the real robot anywhere, even down a hallway, and Roversa on the screen draws the route as it goes.',
@@ -549,6 +551,7 @@
       'rsetup.step.bt.ios': 'Comprueba que el Bluetooth esté activado y deja que este navegador lo use si lo pide.',
       'rsetup.step.bt.other': 'Comprueba que el Bluetooth esté activado.',
       'rsetup.step.pick': 'Pulsa <b>Conectar Roversa</b>, elige tu robot en la lista (aparece como <b>Roversa</b> y 3 letras; mantén el logo y pulsa Stop en el robot para verlas) y pulsa <b>Vincular</b> o <b>Conectar</b>.',
+      'rsetup.firmware': `Para usar Bluetooth, tu Roversa necesita el firmware más reciente. ${outLink(FIRMWARE_URL, 'Consigue el firmware más reciente', 'abre una página nueva')}.`,
       'rsetup.step.locked': 'Si tu robot está <b>Bloqueado</b> (un candado cerrado en su menú de Bluetooth), después muestra ▶. Pulsa <b>Play</b> en el robot antes de 15 segundos.',
       'rsetup.lock.title': 'Pulsa ▶ en {name}',
       'rsetup.lock.body': 'Este robot está Bloqueado. Pulsa el botón verde <b>Play</b> del robot para que sepa que estás a su lado. Muestra el signo de Bluetooth y luego Play mientras espera.',
@@ -616,7 +619,7 @@
       'cq.tagline': '¡Crea algoritmos con bucles, sonidos, dibujos y sensores!',
       'cq.intro': 'Code Quest tiene cuatro niveles. Empieza con movimientos y pitidos, luego añade bucles, sonidos y dibujos, y después piezas que esperan un aplauso o una sombra. Juega en la pantalla, o conecta un Roversa de verdad por Bluetooth y también hará tu algoritmo.',
       'cq.open': 'Abrir Code Quest',
-      'cq.openDesc': 'También puedes conectar un robot más tarde, con el botón de Bluetooth de arriba.',
+      'cq.openDesc': 'Puedes conectar a Roversa cuando quieras con el botón de Bluetooth de arriba.',
       'cq.promo': '¿Listo para más?', 'cq.promoLink': 'Descubre Code Quest.',
       'dice.robot': 'Jugar con un robot Roversa',
       'dice.robotIntro': 'Tira 5 piezas de rompecabezas y ponlas en el orden que quieras. Conecta tu Roversa por Bluetooth: tu algoritmo mueve el robot de verdad a cualquier parte, hasta por un pasillo, y Roversa en la pantalla dibuja el recorrido.',
