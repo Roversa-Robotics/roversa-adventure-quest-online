@@ -846,6 +846,7 @@
     check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
     undo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6L4 11l5 5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 11H14a5.5 5.5 0 0 1 0 11h-2" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>',
+    speaker: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h4l5-4v13l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
     map: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2.5 6 2.5 6-2.5v14.5l-6 2.5-6-2.5-6 2.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 3.5v14.5M15 6v14.5" stroke="currentColor" stroke-width="2"/></svg>',
   };
 
@@ -966,6 +967,8 @@
     press.timer = setTimeout(() => {
       if (!press || press.drag) return;
       press.long = true;
+      // On the tray, press and hold opens the piece's help card (Tom).
+      if (el.dataset.add) { openHelp(el.dataset.add); return; }
       el.classList.add('said');
       setTimeout(() => el.classList.remove('said'), 600);
       speak(el.getAttribute('aria-label'));
@@ -1021,6 +1024,7 @@
     if (!p || p.long) return;
     const el = p.el;
     if (p.drag) { drop(el, dropSpot(e, p.spots)); return; }
+    if (el.dataset.add && helpMode) { openHelp(el.dataset.add); return; }
     if (run) return;
     if (el.dataset.add) { addPiece(el.dataset.add); return; }
     if (el.dataset.row === 'bumphead') { target = 'bump'; sfx.tap(); renderProgram(); openPopup('bumphead', -1); return; }
@@ -1053,7 +1057,9 @@
   [programEl, bumpEl, thenEl, elseEl, poolEl].forEach((box) => box.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const el = e.target.closest('.cpiece');
-    if (!el || run) return;
+    if (!el) return;
+    if (el.dataset.add && helpMode) { e.preventDefault(); openHelp(el.dataset.add); return; }
+    if (run) return;
     e.preventDefault();
     if (el.dataset.add) addPiece(el.dataset.add);
     else if (el.dataset.row === 'bumphead') openPopup('bumphead', -1);
@@ -1387,6 +1393,62 @@
     popClose = () => { pop.hidden = true; popClose = null; renderAll(); };
   }
   $('#code-map').addEventListener('click', () => { sfx.tap(); mapPopup(); });
+
+  // ---------- Piece help (Tom) ----------
+  // The ? on the tray turns on help mode: tapping a tray piece then opens
+  // its card instead of adding it. Pressing and holding a tray piece opens
+  // the card any time. The card: the piece, its name, what it does, how to
+  // set off a sensor on a connected robot, where it can go, and why it is
+  // greyed or badged now. At Level 1 it is read aloud straight away.
+  let helpMode = false;
+  const helpBtn = $('#code-help');
+  function setHelpMode(on) {
+    helpMode = on;
+    helpBtn.classList.toggle('on', on);
+    helpBtn.setAttribute('aria-pressed', String(on));
+    helpBtn.setAttribute('aria-label', tr('code.help'));
+    helpBtn.title = tr('code.help');
+    poolEl.classList.toggle('helping', on);
+    $('#code-pool-label').textContent = tr(on ? 'code.helpHint' : 'puzzlePieces');
+  }
+  helpBtn.addEventListener('click', () => { sfx.tap(); setHelpMode(!helpMode); if (helpMode) say(tr('code.helpHint')); });
+  setHelpMode(false);
+  function helpText(t) {
+    const p = newPiece(t);
+    const lines = [tr('code.h.' + t)];
+    if (linked() && ['CLAP', 'SHADOW', 'IF', 'BUMP'].includes(t)) lines.push(tr('code.hr.' + t));
+    return { p, lines };
+  }
+  function openHelp(t) {
+    const { p, lines } = helpText(t);
+    const name = tr('code.p.' + t);
+    const rows = [];
+    if (t !== 'BUMP') {
+      rows.push(tr('code.in.main'));
+      if (state.level >= 4 && BRANCH.includes(t)) rows.push(tr('code.in.branch'));
+      if (state.level >= 4 && SIMPLE.includes(t)) rows.push(tr('code.in.bump'));
+    }
+    const why = [];
+    if (!fitsRow(t, addRow())) why.push(noFitText(addRow()));
+    if (linked() && !robotCan(p)) why.push(tr('code.robot.nobot') + '.');
+    const esc = (x) => x.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+    popBox.innerHTML = '<h3 class="code-pop-h">' + esc(name) + '</h3>' +
+      '<div class="code-pop-piece"><span class="piece cpiece big"></span></div>' +
+      '<div class="code-help-text">' + lines.map((l) => '<p>' + esc(l) + '</p>').join('') +
+      (rows.length ? '<p class="code-help-where">' + esc(tr('code.canGo', { rows: rows.join(', ') })) + '</p>' : '') +
+      why.map((w) => '<p class="code-help-why">' + esc(w) + '</p>').join('') + '</div>' +
+      '<div class="code-pop-acts">' +
+      '<button class="btn blue code-help-read" type="button" aria-label="' + tr('code.helpRead') + '">' + icon.speaker + '</button>' +
+      '<button class="btn green code-pop-ok" type="button" aria-label="' + tr('code.done') + '">' + icon.check + '</button></div>';
+    popBox.querySelector('.code-pop-piece .piece').innerHTML = pieceSvg(p);
+    const all = [name].concat(lines, why).join(' ');
+    popBox.querySelector('.code-help-read').addEventListener('click', () => speak(all));
+    popBox.querySelector('.code-pop-ok').addEventListener('click', () => { sfx.tap(); popClose(); });
+    pop.hidden = false;
+    if (state.level === 1) speak(all); else say(name);
+    popClose = () => { pop.hidden = true; popClose = null; };
+    popBox.querySelector('.code-pop-ok').focus();
+  }
 
   // ---------- Sensors on the screen ----------
   // On-screen buttons stand in for the robot's clap and shadow sensors. The

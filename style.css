@@ -820,6 +820,23 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 .code-branch.picked .code-label { color: var(--yellow); }
 .code-pool { display: flex; flex-wrap: wrap; gap: 12px 10px; align-items: center; }
 .code-pool .piece { margin-left: 0; }
+/* Piece help (Tom): the ? on the tray and help mode. */
+.code-pool-panel { position: relative; }
+.code-help-btn {
+  position: absolute; top: 6px; right: 8px; width: 28px; height: 28px; border-radius: 50%;
+  font: 700 16px var(--body); color: #fff; background: #3b4380; border: 2px solid #6670c0;
+}
+.code-help-btn:hover { background: #4a53a0; }
+.code-help-btn.on { background: var(--yellow); color: #1b1f3b; border-color: var(--yellow); }
+.code-help-btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.code-pool.helping .cpiece { cursor: help; animation: code-help-wiggle 1.6s ease-in-out infinite; }
+.code-pool.helping .cpiece:nth-child(2n) { animation-delay: -0.8s; }
+@keyframes code-help-wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { .code-pool.helping .cpiece { animation: none; } }
+.code-help-text { max-width: 340px; margin: 6px auto 12px; text-align: left; line-height: 1.4; }
+.code-help-text p { margin: 0 0 8px; }
+.code-help-where { color: var(--muted); font-size: 14px; }
+.code-help-why { color: #ffb3b5; font-size: 14px; font-weight: 700; }
 .cpiece.said svg { filter: drop-shadow(0 0 8px var(--yellow)); }
 .cpiece.done { opacity: 0.55; }
 .code-caret { position: fixed; z-index: 49; width: 6px; border-radius: 3px; background: var(--yellow); pointer-events: none; }
