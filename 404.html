@@ -5,7 +5,7 @@
   <title>Roversa Adventure Quest</title>
   <!-- Each game screen has its own address for visitor counts (see README).
        Refreshing or sharing one lands here. These screens reopen: adventures,
-       dice-quest, roversa-robot, roversa-robot-roll-5, roversa-robot-build-anything,
+       dice-quest, dice-quest-robot, roversa-robot, roversa-robot-roll-5, roversa-robot-build-anything,
        code-quest (and its old address roversa-code), tutorial and level-N.
        Any other address (a Dice Quest game in progress) goes back to the game's start.
        On quest.roversa.com the game is at the root (/level-3); on GitHub Pages
@@ -16,7 +16,7 @@
     var base = inFolder ? '/' + parts[1] + '/' : '/';
     var screen = (inFolder ? parts[2] : parts[1]) || '';
     var main = ['adventures', 'dice-quest', 'roversa-robot', 'code-quest', 'roversa-code', 'roversa-robot-roll-5',
-      'roversa-robot-build-anything', 'tutorial'].indexOf(screen) >= 0 || /^level-\d+$/.test(screen);
+      'roversa-robot-build-anything', 'dice-quest-robot', 'tutorial'].indexOf(screen) >= 0 || /^level-\d+$/.test(screen);
     location.replace(base + location.search + (main && !location.hash ? '#' + screen : location.hash));
   </script>
 </head>

@@ -77,6 +77,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn.red { background: var(--red); }
 .btn.gray { background: var(--gray); }
 .btn.purple { background: var(--brand-purple); }
+.btn.orange { background: var(--brand-orange); }
 .ai-btn { margin: 0 auto; }
 .choices.ai-levels { flex-direction: column; }
 .btn.ai-level { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 220px; }
@@ -138,6 +139,12 @@ h1 span { color: var(--yellow); text-shadow: 3px 3px 0 var(--edge); }
 .menu-icon { display: block; width: 40px; height: 40px; margin: -8px 0; flex: none; image-rendering: pixelated; }
 .menu-icon .die-icon { display: block; width: 100%; height: 100%; margin: 0; }
 .menu.row { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: none; }
+/* Dice Quest: 1 Player and 2 Players side by side, together as wide as the
+   buttons below; taller so "2 Players on One Device" can wrap (Tom). */
+#screen-quest-setup .menu { max-width: 360px; }
+#screen-quest-setup .menu > .btn.big { width: 100%; }
+.menu.row.dice-players { flex-wrap: nowrap; gap: 12px; }
+.dice-players .btn.big { flex: 1 1 0; min-width: 0; min-height: 96px; padding-left: 10px; padding-right: 10px; line-height: 1.5; }
 .explore { font-size: 16px; line-height: 1.5; color: var(--muted); max-width: 34em; margin: 16px auto 6px; }
 /* Bright and bold: the one link on this screen that leaves the game. */
 .explore a { padding: 10px 0; color: #ffda86; /* brand Soft Sunflower */ font-weight: 700; }
@@ -159,7 +166,7 @@ h1 span { color: var(--yellow); text-shadow: 3px 3px 0 var(--edge); }
   box-shadow: 0 4px 0 var(--edge);
   cursor: pointer; touch-action: manipulation;
 }
-.install-btn { display: block; background: var(--brand-purple); margin-bottom: 8px; font-size: 12px; }
+.install-btn { display: block; background: var(--gray); margin-bottom: 8px; font-size: 12px; }
 .ios-install {
   display: flex; align-items: center; gap: 10px;
   max-width: 420px; padding: 8px 8px 8px 14px; margin-top: 4px;
@@ -252,12 +259,24 @@ h1 span { color: var(--yellow); text-shadow: 3px 3px 0 var(--edge); }
 .robot-steps li { margin-bottom: 8px; }
 .robot-steps[hidden] { display: none; }
 .modal-box .robot-steps { font-size: 16px; }
+.robot-firmware { font-size: 15px; line-height: 1.5; color: var(--muted); max-width: 30em; margin: 4px auto 14px; }
+.robot-firmware a { color: #ffda86; font-weight: 700; }
 .robot-help { margin: 4px 0 14px; }
 .link-btn { background: none; border: 0; padding: 6px 4px; color: #9fc3ff; text-decoration: underline; font-size: 17px; font-weight: 600; }
 .link-btn[hidden] { display: none; }
 .robot-setup .play-desc { margin: -8px 0 6px; }
+/* Roll 5 on a robot: a pointer to Code Quest (Tom). */
+.code-promo { margin: 10px 0 0; font-weight: 700; color: var(--muted); }
+.code-promo[hidden] { display: none; }
+.code-promo .link-btn { font-size: inherit; padding: 0 2px; }
+.robot-play-btn { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .special-pieces { list-style: none; padding: 0; margin: 0 auto; display: inline-flex; flex-direction: column; gap: 10px; text-align: left; }
 .special-pieces li { display: flex; align-items: center; gap: 12px; font-size: 16px; }
+.quest-howto { margin: 6px 0 4px; }
+.modal-box .quest-rules { text-align: center; }
+.modal-box .quest-rules p { margin: 0 0 12px; line-height: 1.5; }
+.modal-box .quest-rules h4 { font-size: 17px; margin: 16px 0 8px; }
+.modal-box .quest-rules .special-pieces { margin-bottom: 14px; }
 .special-pieces .piece-pic { flex: none; width: 58px; height: 48px; }
 .special-pieces .piece-pic svg { width: 100%; height: 100%; display: block; }
 
@@ -751,6 +770,31 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 .code-bump .bump-head { margin-left: 0; margin-right: 6px; }
 .code-note { margin: 8px 0 0; font-weight: 700; color: var(--yellow); }
 .code-note[hidden] { display: none; }
+/* A real Roversa connected to Code Quest (roversa-firmware #43). */
+.code-robot-note { color: var(--text, #fff); }
+.code-robot-note.good { color: #7be08a; }
+.code-robot-note.bad { color: #ff8a80; }
+/* The ?test panel (js/code-tests.js). */
+.code-test { margin-top: 10px; padding: 8px; border: 2px dashed rgba(255, 255, 255, 0.3); border-radius: 8px; display: grid; gap: 6px; }
+.code-test-row { display: flex; gap: 6px; align-items: center; }
+.code-test-pick, .code-test-text { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 6px; border: 2px solid var(--edge); background: var(--bg); color: var(--text, #fff); }
+.code-test-text { font-family: ui-monospace, Menlo, monospace; }
+.code-test .btn { padding: 6px 12px; font-size: 13px; }
+.code-test-expect, .code-test-err { margin: 0; font-size: 13px; line-height: 1.35; }
+.code-test-err { color: #ff8a80; font-weight: 700; }
+/* Pieces (and levels) the connected robot can't run: dimmed, with a "?" badge. */
+.cpiece.nobot, .code-lv.nobot { position: relative; }
+.cpiece.nobot > svg { opacity: 0.45; filter: grayscale(0.6); }
+.cpiece.nobot::after, .code-lv.nobot::after {
+  content: '?'; position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; border-radius: 50%;
+  background: #2c9be0; color: #fff; border: 2px solid #fff; font: 700 12px/14px sans-serif; text-align: center; pointer-events: none;
+}
+.code-lv.nobot::after { width: 14px; height: 14px; font-size: 10px; line-height: 11px; top: -4px; right: -4px; }
+.cpiece.nobot-flash { animation: code-nobot-flash 0.35s 3; }
+@keyframes code-nobot-flash { 50% { transform: scale(1.15); } }
+.code-pop-text { margin: 8px 0 14px; font-weight: 700; line-height: 1.35; }
+.code-pop-acts.code-pop-wide { flex-wrap: wrap; }
+.code-pop-acts.code-pop-wide .btn { flex: 1 1 auto; }
 /* A loop: a gray band around its pieces, with the round it is on while it runs. */
 .code-band {
   position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px 0;
@@ -766,19 +810,78 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 }
 /* A yes/no choice: the piece, then what happens for yes and for no. */
 .code-if { display: inline-flex; align-items: center; margin-right: 6px; }
-.code-if-sides { display: flex; flex-direction: column; gap: 3px; margin-left: 2px; }
-.code-if-side { display: flex; align-items: center; gap: 4px; padding: 1px 4px; border-radius: 6px; }
-.code-if-side em { font: 700 11px var(--body); font-style: normal; color: var(--muted); min-width: 1.8em; }
-.code-if-side .mini { display: block; width: calc(var(--piece) * 0.5); height: calc(var(--piece) * 0.42); }
-.code-if-side .mini svg { width: 100%; height: 100%; display: block; }
-.code-if-side .mini.none { border: 2px dashed rgba(255, 255, 255, 0.3); border-radius: 6px; width: calc(var(--piece) * 0.38); }
-.code-if-side.picked { background: rgba(251, 189, 39, 0.35); }
+.code-if-counts { display: flex; flex-direction: column; gap: 4px; margin-left: 6px; }
+/* "If 2 ▸" / "Else 1 ▸": buttons that open that branch row. */
+.code-if-count {
+  display: flex; align-items: center; gap: 5px; padding: 2px 6px 2px 8px;
+  font: 700 11px var(--body); color: #bfe9e2; cursor: pointer;
+  background: rgba(31, 157, 138, .18); border: 1px solid rgba(31, 157, 138, .7); border-radius: 999px;
+}
+.code-if-count:hover:not(:disabled):not(.on) { background: rgba(31, 157, 138, .35); }
+.code-if-count:focus-visible { outline: 2px solid #ffd24a; outline-offset: 1px; }
+.code-if-count:disabled { cursor: default; opacity: .7; }
+.code-if-count.on { background: #1f9d8a; color: #fff; border-color: #1f9d8a; }
+.code-if-count em { font-style: normal; min-width: 2.4em; text-align: left; }
+.code-if-count b { color: #fff; font-size: 13px; }
+.code-if-count i { width: 0; height: 0; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 5px solid currentColor; }
+.code-if-count.on i { border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; border-bottom: 0; }
+.cpiece.open svg { filter: drop-shadow(0 0 7px var(--yellow)); }
+/* While running, hide the editing marks; the run marks pieces itself. */
+.code-running .code-row.target { outline: none; }
+.code-running .cpiece.open svg { filter: none; }
+.code-running .code-if-count.on { background: rgba(31, 157, 138, .18); color: #bfe9e2; border-color: rgba(31, 157, 138, .7); }
+/* The open If's branches (#148), under the algorithm. */
+.code-branches { margin-top: 10px; display: grid; gap: 8px; }
+.code-branches[hidden] { display: none; }
+.code-branch { padding-left: 10px; border-left: 4px solid #1f9d8a; border-radius: 2px; }
+.code-branch .code-label { color: #7fe0cf; margin-bottom: 4px; }
+.code-branch.off { opacity: 0.4; }
+.code-branch.picked .code-label { color: var(--yellow); }
 .code-pool { display: flex; flex-wrap: wrap; gap: 12px 10px; align-items: center; }
 .code-pool .piece { margin-left: 0; }
-.cpiece.said svg { filter: drop-shadow(0 0 8px var(--yellow)); }
+/* Piece help (Tom): the ? on the tray and help mode. */
+.code-pool-panel { position: relative; }
+.code-help-btn {
+  position: absolute; top: 6px; right: 8px; width: 28px; height: 28px; border-radius: 50%;
+  font: 700 16px var(--body); color: #fff; background: #3b4380; border: 2px solid #6670c0;
+}
+.code-help-btn:hover { background: #4a53a0; }
+.code-help-btn.on { background: var(--yellow); color: #1b1f3b; border-color: var(--yellow); }
+.code-help-btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.code-pool.helping .cpiece { cursor: help; animation: code-help-wiggle 1.6s ease-in-out infinite; }
+.code-pool.helping .cpiece:nth-child(2n) { animation-delay: -0.8s; }
+@keyframes code-help-wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { .code-pool.helping .cpiece { animation: none; } }
+.code-why-q {
+  width: 56px; height: 56px; margin: 4px auto 8px; border-radius: 50%; display: grid; place-items: center;
+  font: 800 34px var(--body); color: #0e1024; background: #fbbd27; border: 4px solid #0e1024;
+}
+.code-help-text { max-width: 340px; margin: 6px auto 12px; text-align: left; line-height: 1.4; }
+.code-help-text p { margin: 0 0 8px; }
+.code-help-why { color: #ffb3b5; font-size: 14px; font-weight: 700; }
 .cpiece.done { opacity: 0.55; }
 .code-caret { position: fixed; z-index: 49; width: 6px; border-radius: 3px; background: var(--yellow); pointer-events: none; }
 .code-caret[hidden] { display: none; }
+.code-caret.bad { background: #ff5a5f; }
+/* Tray pieces that can't go in the row new pieces go to now (Tom). */
+.cpiece.nothere > svg { opacity: 0.3; filter: grayscale(1); }
+.cpiece.nothere { cursor: grab; }
+/* Dragging over a row that won't take the piece: red outline, greyed ghost with a no sign. */
+.code-row.nodrop { outline: 3px dashed #ff5a5f; outline-offset: 2px; background: rgba(255, 90, 95, .08); }
+.code-ghost.nope > svg { opacity: 0.45; filter: grayscale(1); }
+.code-ghost.nope::after {
+  content: '\1F6AB'; position: absolute; top: -10px; right: -10px; width: auto; height: auto;
+  font-size: 22px; line-height: 1; background: none; border: 0; color: inherit;
+}
+/* A refused piece: the row shakes in red and the message shows. */
+.code-row.nope { animation: code-nope 0.45s 2; outline: 3px solid #ff5a5f; outline-offset: 2px; }
+@keyframes code-nope { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.code-nope {
+  margin: 8px 0 0; padding: 6px 10px; border-radius: 8px; font-weight: 700;
+  color: #fff; background: rgba(255, 90, 95, .22); border: 1px solid #ff5a5f;
+}
+.code-nope[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .code-row.nope { animation: none; } }
 .code-ghost { width: var(--piece); }
 .code-actions { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; }
 .code-actions .btn { display: grid; place-items: center; min-height: 60px; padding: 8px; }
@@ -855,17 +958,12 @@ canvas.code-obst { display: block; width: 40px; height: 40px; image-rendering: p
 .code-notes i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--edge); }
 .code-notes i.empty { border: 2px dashed rgba(255, 255, 255, 0.25); }
 .code-tune .btn { min-width: 52px; display: grid; place-items: center; padding: 6px; }
+.code-tune .code-wipe { display: inline-flex; }
 .code-draw { display: inline-grid; grid-template-columns: repeat(5, 46px); gap: 7px; padding: 12px; background: #111; border-radius: 10px; border: 3px solid var(--edge); vertical-align: middle; }
 .code-cell { width: 46px; height: 46px; border: 0; border-radius: 6px; background: #36363b; touch-action: manipulation; }
 .code-cell.on { background: #ff4a3a; box-shadow: 0 0 8px #ff4a3a; }
 .code-choices.sensors .code-opt { padding: 4px; }
 .code-choices.sensors svg { width: 76px; height: 63px; display: block; }
-.code-if-pick { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: 14px; }
-.code-if-pick em { width: 100%; font: 700 15px var(--body); font-style: normal; color: var(--yellow); }
-.code-if-edit { margin-top: 14px; padding: 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.22); }
-.code-if-edit-h { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 4px; font: 700 15px var(--body); color: var(--yellow); }
-.code-if-edit-h .piece { width: 54px; height: 45px; margin: 0; cursor: default; }
-.code-if-edit .code-choices.pics { max-height: 170px; }
 .code-opt.small { width: 52px; height: 46px; padding: 2px; }
 .code-opt.small svg { width: 100%; height: 100%; display: block; }
 .code-opt.small.none { border-style: dashed; }

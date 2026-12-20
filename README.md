@@ -40,24 +40,27 @@ Once installed (or after one visit), it also works offline.
   devices (see below). Each player's card on top is the color of their robot's
   flag and wheels, and a small tag with their costume sits next to their robot on
   the map, so players can tell the robots apart without relying on color.
-- **Roversa Code Quest** ("Code Quest" for short; prototype, issues #138, #142 and #144), on the Roversa Robot
-  screen below Build anything: building algorithms in four levels.
+- **Roversa Code Quest** ("Code Quest" for short; prototype, issues #138, #142 and #144), the purple
+  button on the title screen: building algorithms in four levels.
   - Level 1: Forward, Backward, Turn Left and Turn Right with a count of 1 to 9,
     and Beep.
   - Level 2 adds Loop and Loop end, Wait, Play a sound and Show a picture (21
     pictures, including blank and pairs for animations, like a big and a small
     heart for a heartbeat). The sounds are the micro:bit V2's built-in sounds
     (giggle, happy, hello, mysterious, sad, slide, soaring, spring, twinkle,
-    yawn) plus Beep, so the robot can play them too.
+    yawn) plus Beep, so the robot can play them too. The screen makes them
+    the way the micro:bit does (`js/microbit-sounds.js`, a copy of CODAL's
+    sound synthesizer), so they sound alike; `node tools/check-sounds.js`
+    checks it.
   - Level 3 adds Wait for clap and Wait for shadow (each with a time limit),
     Make a tune and Draw a picture, plus the map settings.
   - Level 4 adds When Roversa bumps, Yes or no and Stop (in the bump rule, Stop
     ends the algorithm instead of carrying on).
   - Tap a piece in the algorithm to set it up with sliders, pictures or bells
-    (no keyboard); press and hold any piece to hear its name. Tapping the same
+    (no keyboard); press and hold any piece (or tap ? on the tray, then a piece) for its help card. Tapping the same
     piece again counts it up (Forward three times makes Forward 3).
-  - As in the other modes, the red Start over button puts Roversa back and
-    empties the algorithm, and the gray Clear button only empties it. Go always
+  - The red Back to start button puts Roversa back on the start square and
+    keeps the algorithm; the gray Clear button empties the algorithm. Go always
     starts from the start square.
   - It runs on the screen only for now: pictures show on a copy of Roversa's red
     5x5 lights (only Show a picture and Draw a picture change them; sensor
@@ -165,30 +168,52 @@ The game always calls the directions **Forward**, **Backward**, **Turn Left** an
 
 ## Driving a real Roversa
 
-**Roversa Robot** on the title screen is for programming a real Roversa. Its
-first screen connects the robot over Web Bluetooth (Chrome or Edge on Android,
-Chromebooks, Windows and Mac) with steps for the device in use, and explains
-what to do where Web Bluetooth isn't available (on iPhone and iPad, the Bluefy
-browser). Then there are two ways to play, both on an **open floor**: an
-endless grid with no edges or obstacles, since the real robot may be driving
-down a hallway. Roversa starts on the start square facing up, draws its route
-as a dashed line with a dot where each piece ended, and the view zooms out to
-keep the whole route in sight. A step counter sits on top.
+Two places drive a real Roversa: **Code Quest** (the purple button on the
+title screen) and **Play on a Roversa Robot** on the Dice Quest screen. Each
+first opens a page that connects the robot over Web Bluetooth (Chrome or Edge
+on Android, Chromebooks, Windows and Mac), with a "How to connect" pop-up for
+the device in use, and explains what to do where Web Bluetooth isn't
+available (on iPhone and iPad, the Bluefy browser). Once connected it goes on
+by itself: to the Code Quest editor, or to Roll 5. With a robot already
+connected, both buttons skip the page. Code Quest's page also has **Open Code
+Quest**, to play on the screen.
 
-- **Roll 5 pieces**: roll 5 puzzle pieces, as in Dice Quest, and use them all.
-- **Build anything**: as many Forward, Backward, Turn Left and Turn Right pieces
-  as the robot holds (64).
+**Roll 5 pieces** (from Dice Quest): roll 5 puzzle pieces, as in Dice Quest,
+and use them all, on an **open floor**: an endless grid with no edges or
+obstacles, since the real robot may be driving down a hallway. Roversa starts
+on the start square facing up, draws its route as a dashed line with a dot
+where each piece ended, and the view zooms out to keep the whole route in
+sight. A step counter sits on top. Under the pieces, "Ready to do more? Check
+out Code Quest." links to Code Quest. (Build anything is gone; its old
+address opens the Code Quest editor.)
 
 **GO** and **STEP** send the algorithm to the real Roversa. The robot on the
 screen waits for the real one to start each piece, so they move together, and
 the end-of-run message waits until the real robot has finished. Roversa stays
 where it stopped, like the real robot, and the route keeps growing until
-**Start over** clears it and puts Roversa back on the start. In **Build
-anything**, a green play marker (▶) in the algorithm row sits after the last piece that
-ran, and GO and STEP carry on from there, so adding a Turn Left and pressing GO
-runs just that piece. Drag the marker back (or use the arrow keys on it) to run
-pieces again from that point. Without a robot connected, only Roversa on the screen drives.
-Adventures and Dice Quest never drive the real robot.
+**Start over** clears it and puts Roversa back on the start. Without a robot
+connected, only Roversa on the screen drives. Adventures and Dice Quest's
+other games never drive the real robot.
+
+**Code Quest** connects with the Bluetooth button in its header. With a robot
+connected, the robot runs the algorithm and the screen follows it: the robot
+sends a line as it starts each piece (round by round in loops), and Roversa on
+the screen waits for it. The map then has no obstacles or walls and can't be
+edited, and the microphone and camera buttons go away, because the real
+robot's own floor and sensors count. ▶| uses the robot's step mode: it pauses
+after each piece until the next ▶|, and ▶ carries on without pausing. Which
+pieces a robot can run comes from the capabilities in its HELLO reply
+(`steps` in firmware 3.3.0 covers Levels 1 and 2; `tune`, `clap`, `shadow`
+and `choice` cover Make a tune, Wait for clap / shadow and Yes or no; see
+roversa-firmware #43). The robot listens with its own microphone and light
+sensor; for a Yes or no it says which side it picked (`PICK,Y` / `PICK,N`)
+and the screen shows that side. With `bumprule` the bump rule goes up as `BUMP,<step>`
+lines; when the robot bumps it sends `BUMP`, `BSTEP,<k>` for each rule piece
+and `BACK`, and the screen wiggles and runs the rule along with it.
+Pieces and levels it can't run are dimmed with a **?** badge, and ▶ then
+offers to run on the screen only or to take those pieces out. A robot on
+firmware 3.2 can still run moves (sent as letters), but not step mode.
+`node tools/check-robot.js` checks the protocol against a pretend robot.
 
 The robot needs Roversa firmware 3.2.0 or later, which speaks this protocol
 over the Bluetooth UART service. Each message is one line. The app's lines are
@@ -346,8 +371,9 @@ it skips quietly when an ad blocker or school filter blocks it (the game works
 the same). The game is one page, so on the real site and on PR previews (`*.pages.dev`)
 each screen gets its own address (`adventures`, `level-3`, `tutorial`,
 `dice-quest`, `dice-quest-play`, `dice-quest-devices`, `dice-quest-devices-play`,
-`roversa-robot`, `roversa-robot-roll-5`, `roversa-robot-build-anything`,
-`code-quest`, which was `roversa-code` before) and Cloudflare counts every
+`roversa-robot` (Code Quest's start page), `dice-quest-robot`,
+`roversa-robot-roll-5`, `code-quest`, which was `roversa-code` before;
+`roversa-robot-build-anything` opens `code-quest`) and Cloudflare counts every
 screen change as a page view,
 listed by path (on the real site only). The browser's Back button works like
 the game's back and Home buttons. Refreshing or sharing one of those addresses
