@@ -59,8 +59,8 @@ Once installed (or after one visit), it also works offline.
   - Tap a piece in the algorithm to set it up with sliders, pictures or bells
     (no keyboard); press and hold any piece to hear its name. Tapping the same
     piece again counts it up (Forward three times makes Forward 3).
-  - As in the other modes, the red Start over button puts Roversa back and
-    empties the algorithm, and the gray Clear button only empties it. Go always
+  - The red Back to start button puts Roversa back on the start square and
+    keeps the algorithm; the gray Clear button empties the algorithm. Go always
     starts from the start square.
   - It runs on the screen only for now: pictures show on a copy of Roversa's red
     5x5 lights (only Show a picture and Draw a picture change them; sensor

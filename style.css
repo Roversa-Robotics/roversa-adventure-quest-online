@@ -798,6 +798,7 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 .cpiece.open svg { filter: drop-shadow(0 0 7px var(--yellow)); }
 /* The open If's branches (#148), under the algorithm. */
 .code-branches { margin-top: 10px; display: grid; gap: 8px; }
+.code-branches[hidden] { display: none; }
 .code-branch { padding-left: 10px; border-left: 4px solid #1f9d8a; border-radius: 2px; }
 .code-branch .code-label { color: #7fe0cf; margin-bottom: 4px; }
 .code-branch.off { opacity: 0.4; }

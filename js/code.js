@@ -257,7 +257,7 @@
     if (t === 'DRAW') p.draw = BLANK.slice();
     if (t === 'MUSIC') p.notes = [0, 2, 4, 7];
     // An If's branches: lists of pieces, filled in like the bump rule.
-    if (t === 'IF') { p.sensor = 'CLAP'; p.then = [{ t: 'F', n: 1 }]; p.else = [{ t: 'SOUND', snd: 'beep', n: 1 }]; }
+    if (t === 'IF') { p.sensor = 'CLAP'; p.then = []; p.else = []; }
     return p;
   }
 
@@ -2103,9 +2103,10 @@
     if (run) return;
     start(true);
   });
-  // As in Adventures and Dice Quest: Start over puts Roversa back and empties
-  // the algorithm; Clear only empties the algorithm. (Go always starts from
-  // the start square, so there is no separate "back to start".)
+  // Back to start puts Roversa back on the start square (trail, dots and
+  // lights cleared) and keeps the algorithm; Clear only empties the
+  // algorithm (Tom: the two used to overlap, since Go always starts from the
+  // start square anyway).
   function emptyAlgorithm() {
     state.programs[state.level] = [];
     if (state.level >= 4) { state.bump = null; target = 'main'; }
@@ -2115,7 +2116,7 @@
   function startOver() {
     resetRobot();
     clearMarks();
-    emptyAlgorithm();
+    renderAll();
   }
   $('#code-reset').addEventListener('click', () => {
     if (run && run.stepping) { run.resetAfter = true; stop(); return; }
