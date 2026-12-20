@@ -699,8 +699,10 @@
       }
       const el = pieceEl(p, 'main', i);
       if (p.t === 'IF') {
-        // An If shows how many pieces each branch has; tapping it opens
-        // its branches under the algorithm.
+        // An If shows how many pieces each branch has. Tapping the piece
+        // sets it up and opens its branches under the algorithm; tapping
+        // "If" or "Else" beside it opens that branch without the pop-up
+        // (Tom), and tapping the open one again closes the branches.
         const wrap = document.createElement('span');
         wrap.className = 'code-if';
         if (p === openIf) el.classList.add('open');
@@ -708,11 +710,23 @@
         const counts = document.createElement('span');
         counts.className = 'code-if-counts';
         [['then', 'code.if'], ['else', 'code.else']].forEach(([k, key]) => {
-          const c = document.createElement('span');
+          const c = document.createElement('button');
+          c.type = 'button';
           c.className = 'code-if-count ' + k;
-          c.innerHTML = '<em></em><b></b>';
+          const on = p === openIf && target === k;
+          c.classList.toggle('on', on);
+          c.setAttribute('aria-expanded', String(p === openIf));
+          c.innerHTML = '<em></em><b></b><i aria-hidden="true"></i>';
           c.querySelector('em').textContent = tr(key);
           c.querySelector('b').textContent = String((p[k] || []).length);
+          c.disabled = Boolean(run);
+          c.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (run) return;
+            sfx.tap();
+            if (on) { openIf = null; target = 'main'; } else { openIf = p; target = k; }
+            renderProgram();
+          });
           counts.appendChild(c);
         });
         wrap.appendChild(counts);

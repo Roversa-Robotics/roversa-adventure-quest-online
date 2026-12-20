@@ -791,10 +791,21 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 }
 /* A yes/no choice: the piece, then what happens for yes and for no. */
 .code-if { display: inline-flex; align-items: center; margin-right: 6px; }
-.code-if-counts { display: flex; flex-direction: column; gap: 2px; margin-left: 4px; }
-.code-if-count { display: flex; align-items: baseline; gap: 4px; font: 700 11px var(--body); color: var(--muted); }
-.code-if-count em { font-style: normal; min-width: 2.4em; }
+.code-if-counts { display: flex; flex-direction: column; gap: 4px; margin-left: 6px; }
+/* "If 2 ▸" / "Else 1 ▸": buttons that open that branch row. */
+.code-if-count {
+  display: flex; align-items: center; gap: 5px; padding: 2px 6px 2px 8px;
+  font: 700 11px var(--body); color: #bfe9e2; cursor: pointer;
+  background: rgba(31, 157, 138, .18); border: 1px solid rgba(31, 157, 138, .7); border-radius: 999px;
+}
+.code-if-count:hover:not(:disabled):not(.on) { background: rgba(31, 157, 138, .35); }
+.code-if-count:focus-visible { outline: 2px solid #ffd24a; outline-offset: 1px; }
+.code-if-count:disabled { cursor: default; opacity: .7; }
+.code-if-count.on { background: #1f9d8a; color: #fff; border-color: #1f9d8a; }
+.code-if-count em { font-style: normal; min-width: 2.4em; text-align: left; }
 .code-if-count b { color: #fff; font-size: 13px; }
+.code-if-count i { width: 0; height: 0; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 5px solid currentColor; }
+.code-if-count.on i { border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; border-bottom: 0; }
 .cpiece.open svg { filter: drop-shadow(0 0 7px var(--yellow)); }
 /* The open If's branches (#148), under the algorithm. */
 .code-branches { margin-top: 10px; display: grid; gap: 8px; }
