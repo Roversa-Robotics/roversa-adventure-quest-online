@@ -12,7 +12,7 @@
 // world 'pond' (Duck Duck Robot mat): A, B, C are rubber ducks.
 //   L  lily pad   V  cattails   (Roversa bumps into these)
 //
-// world 'island' (Grid Challenges mat): A is the red X, B the treasure chest, C the bags of gold.
+// world 'island' (Grid Challenges mat): A is the bags of gold, B the treasure chest, C the gold coins.
 //   f  grass tuft    =  dashed trail   (Roversa can drive here)
 //   O  ocean   M  mountain   P  pine tree
 //   K  the Pirate   Y  Byteclaw the parrot   (Roversa bumps into these)
@@ -25,8 +25,12 @@
 // pieces:   how many of each puzzle piece the player gets.
 //           F Forward, B Backward, L Turn Left, R Turn Right, P repeat, W wild.
 // slots:    how many pieces fit in the algorithm row.
+// The first time a level's map has a destination or obstacle the player has
+// not met yet, a "Your mission" pop-up shows what to visit and what to drive around.
+//
 // newPiece: a puzzle piece this level uses for the first time. The first time the
-//           level opens, a pop-up shows the piece and says what it does.
+//           level opens, a pop-up shows the piece and says what it does
+//           (after the mission pop-up, when there is one).
 //
 // algorithms: makes a Find the Square level (the last level of each world).
 //           Instead of pieces and slots it has ready-made algorithms the player
