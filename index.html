@@ -66,7 +66,7 @@
           <span id="menu-die" class="menu-icon" aria-hidden="true"></span> <span data-i18n="menu.quest">Dice Quest</span>
         </button>
         <button class="btn big purple" data-go="robot">
-          <canvas id="menu-robot" class="menu-icon" width="32" height="32" aria-hidden="true"></canvas> <span data-i18n="menu.robot">Roversa Robot</span>
+          <canvas id="menu-robot" class="menu-icon" width="32" height="32" aria-hidden="true"></canvas> <span data-i18n="menu.code">Code Quest</span>
         </button>
       </div>
       <button id="btn-install" class="btn install-btn" type="button" hidden>
@@ -129,6 +129,11 @@
           <span class="btn-icon" aria-hidden="true">&#129302;</span> <span data-i18n="players.ai">Play an AI Opponent</span>
         </button>
       </div>
+      <div class="menu">
+        <button class="btn big purple robot-play-btn" id="btn-dice-robot" type="button">
+          <canvas id="menu-robot-dice" class="menu-icon" width="32" height="32" aria-hidden="true"></canvas> <span data-i18n="dice.robot">Play on a Roversa Robot</span>
+        </button>
+      </div>
       <!-- Shown only when a relay is set up (js/net.js). -->
       <div class="menu" id="net-menu" hidden>
         <button class="btn big green net-btn" id="btn-net" type="button">
@@ -138,35 +143,44 @@
     </div>
   </section>
 
-  <!-- Roversa Robot: connect a real Roversa over Bluetooth and program it -->
-  <section id="screen-robot" class="screen">
+  <!-- Code Quest's start page (Tom): what it is, connect a real Roversa, or
+       open the editor. Its address is still #roversa-robot for old links.
+       With a robot already connected, the home button skips it. -->
+  <section id="screen-robot" class="screen robot-connect-screen" data-next="code">
     <header class="bar">
       <button class="icon-btn" data-go="title" aria-label="Home">&#8962;</button>
-      <h2 data-i18n="menu.robot">Roversa Robot</h2>
+      <h2 data-i18n="menu.code">Code Quest</h2>
       <button class="icon-btn btn-robot" id="btn-robot-setup" type="button" hidden aria-label="Connect a real Roversa" title="Connect a real Roversa" data-i18n-attr="aria-label:robot.connect; title:robot.connect"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button class="icon-btn btn-voice" type="button" aria-label="Read aloud" title="Read aloud" data-i18n-attr="aria-label:readAloud; title:readAloud">&#128172;</button>
       <button class="icon-btn btn-sound" type="button" aria-label="Sound on or off" data-i18n-attr="aria-label:sound">&#9835;</button>
     </header>
     <div class="setup robot-setup">
-      <p class="quest-tagline" data-i18n="rsetup.tagline">Program a real Roversa with puzzle pieces!</p>
-      <p class="small" data-i18n="rsetup.intro">Connect your Roversa over Bluetooth. Your algorithm drives the real robot anywhere, even down a hallway, and Roversa on the screen draws the route as it goes.</p>
-      <div id="robot-connect" class="robot-connect" aria-live="polite"></div>
-      <p class="robot-help"><button id="btn-robot-help" class="link-btn" type="button" hidden><span aria-hidden="true">&#10067;</span> <span data-i18n="rsetup.stepsTitle">How to connect</span></button></p>
-      <h3 data-i18n="rsetup.howPlay">How do you want to play?</h3>
+      <p class="quest-tagline" data-i18n="cq.tagline">Build algorithms with loops, sounds, pictures and sensors!</p>
+      <p class="small" data-i18n="cq.intro">Code Quest has four levels. Start with moves and beeps, then add loops, sounds and pictures, then pieces that wait for a clap or a shadow. Play on the screen, or connect a real Roversa over Bluetooth and it runs your algorithm too.</p>
+      <div class="robot-connect" aria-live="polite"></div>
+      <p class="robot-help"><button class="link-btn btn-robot-help" type="button" hidden><span aria-hidden="true">&#10067;</span> <span data-i18n="rsetup.stepsTitle">How to connect</span></button></p>
       <div class="menu">
-        <button class="btn big blue" type="button" data-robot-play="roll">
-          <span class="btn-icon" aria-hidden="true">&#9856;</span> <span data-i18n="rplay.roll">Roll 5 pieces</span>
-        </button>
-        <p class="small play-desc" data-i18n="rsetup.rollDesc">Roll 5 puzzle pieces, like in Dice Quest, and put them in any order.</p>
-        <button class="btn big green" type="button" data-robot-play="free">
-          <span class="btn-icon" aria-hidden="true">&#10010;</span> <span data-i18n="rplay.free">Build anything</span>
-        </button>
-        <p class="small play-desc" data-i18n="rsetup.freeDesc">Use as many Forward, Backward, Turn Left and Turn Right pieces as you like.</p>
         <button class="btn big code-menu" type="button" data-go="code">
-          <span id="menu-code" class="menu-icon" aria-hidden="true"></span> <span data-i18n="menu.code">Code Quest</span>
+          <span id="menu-code" class="menu-icon" aria-hidden="true"></span> <span data-i18n="cq.open">Open Code Quest</span>
         </button>
-        <p class="small play-desc" data-i18n="rsetup.codeDesc">Loops, sounds, pictures and sensors, in four levels. On the screen only for now.</p>
+        <p class="small play-desc" data-i18n="cq.openDesc">You can connect a robot later too, with the Bluetooth button at the top.</p>
       </div>
+    </div>
+  </section>
+
+  <!-- Dice Quest's Roll 5 on a real Roversa: connect first, then play. -->
+  <section id="screen-dice-robot" class="screen robot-connect-screen" data-next="roll">
+    <header class="bar">
+      <button class="icon-btn" data-go="quest-setup" aria-label="Back" data-i18n-attr="aria-label:back">&#9664;</button>
+      <h2 data-i18n="dice.robot">Play on a Roversa Robot</h2>
+      <button class="icon-btn btn-voice" type="button" aria-label="Read aloud" title="Read aloud" data-i18n-attr="aria-label:readAloud; title:readAloud">&#128172;</button>
+      <button class="icon-btn btn-sound" type="button" aria-label="Sound on or off" data-i18n-attr="aria-label:sound">&#9835;</button>
+    </header>
+    <div class="setup robot-setup">
+      <p class="quest-tagline" data-i18n="rsetup.tagline">Program a real Roversa with puzzle pieces!</p>
+      <p class="small" data-i18n="dice.robotIntro">Roll 5 puzzle pieces and put them in any order. Connect your Roversa over Bluetooth: your algorithm drives the real robot anywhere, even down a hallway, and Roversa on the screen draws the route as it goes.</p>
+      <div class="robot-connect" aria-live="polite"></div>
+      <p class="robot-help"><button class="link-btn btn-robot-help" type="button" hidden><span aria-hidden="true">&#10067;</span> <span data-i18n="rsetup.stepsTitle">How to connect</span></button></p>
     </div>
   </section>
 
@@ -174,7 +188,7 @@
        pictures and sensors (issue #138). Built by js/code.js. -->
   <section id="screen-code" class="screen code-l1">
     <header class="bar code-bar">
-      <button class="icon-btn" data-go="robot" aria-label="Back" data-i18n-attr="aria-label:back">&#9664;</button>
+      <button class="icon-btn" data-go="title" aria-label="Home">&#8962;</button>
       <div class="code-levels" role="group" aria-label="Level" data-i18n-attr="aria-label:code.levelGroup">
         <button class="icon-btn code-lv" type="button" data-code-level="1">1</button>
         <button class="icon-btn code-lv" type="button" data-code-level="2">2</button>
@@ -290,6 +304,8 @@
           <button id="btn-clear" class="btn gray labeled" aria-label="Clear algorithm"><span class="btn-sym" aria-hidden="true">&#10006;</span><span class="btn-label">Clear</span></button>
         </div>
         <p class="tip" data-i18n="tip">Tap a piece to add it. Drag to move it. Tap a piece in the algorithm to take it out. STEP runs one piece at a time.</p>
+        <!-- Roll 5 on a robot: a pointer to Code Quest (Tom). -->
+        <p id="code-promo" class="code-promo" hidden><span data-i18n="cq.promo">Ready to do more?</span> <button class="link-btn" type="button" data-go="code" data-i18n="cq.promoLink">Check out Code Quest.</button></p>
       </div>
     </main>
   </section>

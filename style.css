@@ -159,7 +159,7 @@ h1 span { color: var(--yellow); text-shadow: 3px 3px 0 var(--edge); }
   box-shadow: 0 4px 0 var(--edge);
   cursor: pointer; touch-action: manipulation;
 }
-.install-btn { display: block; background: var(--brand-purple); margin-bottom: 8px; font-size: 12px; }
+.install-btn { display: block; background: var(--gray); margin-bottom: 8px; font-size: 12px; }
 .ios-install {
   display: flex; align-items: center; gap: 10px;
   max-width: 420px; padding: 8px 8px 8px 14px; margin-top: 4px;
@@ -256,6 +256,11 @@ h1 span { color: var(--yellow); text-shadow: 3px 3px 0 var(--edge); }
 .link-btn { background: none; border: 0; padding: 6px 4px; color: #9fc3ff; text-decoration: underline; font-size: 17px; font-weight: 600; }
 .link-btn[hidden] { display: none; }
 .robot-setup .play-desc { margin: -8px 0 6px; }
+/* Roll 5 on a robot: a pointer to Code Quest (Tom). */
+.code-promo { margin: 10px 0 0; font-weight: 700; color: var(--muted); }
+.code-promo[hidden] { display: none; }
+.code-promo .link-btn { font-size: inherit; padding: 0 2px; }
+.robot-play-btn { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .special-pieces { list-style: none; padding: 0; margin: 0 auto; display: inline-flex; flex-direction: column; gap: 10px; text-align: left; }
 .special-pieces li { display: flex; align-items: center; gap: 12px; font-size: 16px; }
 .special-pieces .piece-pic { flex: none; width: 58px; height: 48px; }

@@ -154,6 +154,14 @@
 
       // Roversa Code Quest (js/code.js)
       'menu.code': 'Code Quest',
+      // Code Quest's start page and Dice Quest on a robot (Tom).
+      'cq.tagline': 'Build algorithms with loops, sounds, pictures and sensors!',
+      'cq.intro': 'Code Quest has four levels. Start with moves and beeps, then add loops, sounds and pictures, then pieces that wait for a clap or a shadow. Play on the screen, or connect a real Roversa over Bluetooth and it runs your algorithm too.',
+      'cq.open': 'Open Code Quest',
+      'cq.openDesc': 'You can connect a robot later too, with the Bluetooth button at the top.',
+      'cq.promo': 'Ready to do more?', 'cq.promoLink': 'Check out Code Quest.',
+      'dice.robot': 'Play on a Roversa Robot',
+      'dice.robotIntro': 'Roll 5 puzzle pieces and put them in any order. Connect your Roversa over Bluetooth: your algorithm drives the real robot anywhere, even down a hallway, and Roversa on the screen draws the route as it goes.',
       'code.levelGroup': 'Level',
       'code.level': 'Level {n}',
       'code.view': 'Robot view on or off',
@@ -603,6 +611,13 @@
 
       // Roversa Code Quest (js/code.js)
       'menu.code': 'Code Quest',
+      'cq.tagline': '¡Crea algoritmos con bucles, sonidos, dibujos y sensores!',
+      'cq.intro': 'Code Quest tiene cuatro niveles. Empieza con movimientos y pitidos, luego añade bucles, sonidos y dibujos, y después piezas que esperan un aplauso o una sombra. Juega en la pantalla, o conecta un Roversa de verdad por Bluetooth y también hará tu algoritmo.',
+      'cq.open': 'Abrir Code Quest',
+      'cq.openDesc': 'También puedes conectar un robot más tarde, con el botón de Bluetooth de arriba.',
+      'cq.promo': '¿Listo para más?', 'cq.promoLink': 'Descubre Code Quest.',
+      'dice.robot': 'Jugar con un robot Roversa',
+      'dice.robotIntro': 'Tira 5 piezas de rompecabezas y ponlas en el orden que quieras. Conecta tu Roversa por Bluetooth: tu algoritmo mueve el robot de verdad a cualquier parte, hasta por un pasillo, y Roversa en la pantalla dibuja el recorrido.',
       'code.levelGroup': 'Nivel',
       'code.level': 'Nivel {n}',
       'code.view': 'Mostrar u ocultar el robot',

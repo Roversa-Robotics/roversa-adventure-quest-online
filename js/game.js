@@ -728,7 +728,8 @@
     document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-' + id));
     window.scrollTo(0, 0);
     if (id === 'levels') { renderCostumeBar(); renderLevelGrid(); }
-    if (id === 'robot') renderRobotSetup();
+    if (id === 'robot' || id === 'dice-robot') renderRobotSetup();
+    $('#code-promo').hidden = !(id === 'game' && game.mode === 'robot');
     setScreenAddress(id);
     document.dispatchEvent(new CustomEvent('roversa:screen', { detail: id }));
   }
@@ -746,6 +747,7 @@
     if (id === 'quest-setup') return 'dice-quest';
     if (id === 'net') return 'dice-quest-devices';
     if (id === 'robot') return 'roversa-robot';
+    if (id === 'dice-robot') return 'dice-quest-robot';
     if (id === 'code') return 'code-quest';
     if (id === 'game' && game.mode === 'robot') return game.robotPlay === 'roll' ? 'roversa-robot-roll-5' : 'roversa-robot-build-anything';
     if (id === 'game' && game.mode === 'level') {
@@ -767,14 +769,17 @@
     const now = document.querySelector('.screen.active');
     const id = now ? now.id.replace('screen-', '') : 'title';
     if (id === 'game') $('#btn-back').click();
-    else if (id === 'levels' || id === 'quest-setup' || id === 'robot') show('title');
-    else if (id === 'code') show('robot');
+    else if (id === 'levels' || id === 'quest-setup' || id === 'robot' || id === 'code') show('title');
+    else if (id === 'dice-robot') show('quest-setup');
   });
 
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
     SND.tap();
     // A new player's first tap on Adventures opens the Meet Roversa tutorial.
     if (b.dataset.go === 'levels' && firstVisit()) startLevel(0);
+    // Code Quest's start page is for connecting: with a robot already
+    // connected, go straight to the editor (Tom).
+    else if (b.dataset.go === 'robot' && ROBOT && ROBOT.connected) show('code');
     else show(b.dataset.go);
   }));
   document.querySelectorAll('[data-players]').forEach((b) => b.addEventListener('click', () => { SND.tap(); chooseCharacters(Number(b.dataset.players)); }));
@@ -787,7 +792,8 @@
     closeModal();
     game.guide = null;
     hand.hidden = true;
-    show(game.mode === 'level' ? 'levels' : game.mode === 'robot' ? 'robot' : 'quest-setup');
+    // Roll 5 on a robot lives under Dice Quest now (Tom).
+    show(game.mode === 'level' ? 'levels' : 'quest-setup');
   });
 
   // Sound and read-aloud buttons sit on every screen and share one setting each.
@@ -2527,9 +2533,26 @@
 
   const BT_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="vertical-align:middle"><path d="M7 7l10 10-5 5V2l5 5L7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   let robotSetupNote = null; // { ok, text } from the last connect attempt
+  // Two screens connect a robot: Code Quest's start page and Dice Quest's
+  // "Play on a Roversa Robot". Each says where to go once connected
+  // (data-next): the Code Quest editor, or Roll 5.
+  const connectScreen = () => document.querySelector('.robot-connect-screen.active');
+  function afterConnect() {
+    const s = connectScreen();
+    if (!s || !ROBOT || !ROBOT.connected) return;
+    if (s.dataset.next === 'roll') startRobot('roll'); else show('code');
+  }
+  async function connectFromSetup() {
+    robotSetupNote = await connectRobot();
+    if (robotSetupNote && robotSetupNote.ok) { afterConnect(); return; }
+    if (connectScreen()) renderRobotSetup();
+  }
   function renderRobotSetup() {
     const kind = deviceKind();
-    const box = $('#robot-connect');
+    const scr = connectScreen();
+    if (!scr) return;
+    document.querySelectorAll('.robot-connect').forEach((b) => { if (!scr.contains(b)) b.innerHTML = ''; });
+    const box = scr.querySelector('.robot-connect');
     const on = !!ROBOT && ROBOT.connected;
     box.innerHTML = '';
     if (!ROBOT || !ROBOT.supported) {
@@ -2560,8 +2583,7 @@
       b.addEventListener('click', async () => {
         SND.tap();
         b.disabled = true;
-        robotSetupNote = await connectRobot();
-        renderRobotSetup();
+        await connectFromSetup();
       });
       if (robotSetupNote && !robotSetupNote.ok) {
         const p = document.createElement('p');
@@ -2572,15 +2594,22 @@
     }
     // The connection steps are in a help pop-up, opened by a link (a video
     // tutorial can go there later).
-    $('#btn-robot-help').hidden = !(ROBOT && ROBOT.supported && !on && !ROBOT.waiting);
+    scr.querySelector('.btn-robot-help').hidden = !(ROBOT && ROBOT.supported && !on && !ROBOT.waiting);
   }
-  $('#btn-robot-help').addEventListener('click', () => {
+  document.querySelectorAll('.btn-robot-help').forEach((hb) => hb.addEventListener('click', () => {
     SND.tap();
     const kind = deviceKind();
     const keys = ['rsetup.step.on', 'rsetup.step.bt.' + (['android', 'mac', 'windows', 'chromebook', 'ios'].includes(kind) ? kind : 'other'), 'rsetup.step.pick', 'rsetup.step.locked'];
     openModal('<h3>' + tr('rsetup.stepsTitle') + '</h3><ol class="robot-steps">' + keys.map((k) => '<li>' + tr(k) + '</li>').join('') + '</ol>' +
       '<div class="choices"><button class="btn green" type="button" id="btn-help-ok">' + tr('rsetup.helpOk') + '</button></div>');
     $('#btn-help-ok').addEventListener('click', () => { SND.tap(); closeModal(); });
+  }));
+
+  // Dice Quest's "Play on a Roversa Robot": straight to Roll 5 with a robot
+  // connected, otherwise the connect page first.
+  $('#btn-dice-robot').addEventListener('click', () => {
+    SND.tap();
+    if (ROBOT && ROBOT.connected) startRobot('roll'); else show('dice-robot');
   });
 
   document.querySelectorAll('[data-robot-play]').forEach((b) => b.addEventListener('click', () => { SND.tap(); startRobot(b.dataset.robotPlay); }));
@@ -2592,8 +2621,7 @@
       if (ROBOT.waiting) { ROBOT.cancel(); return; }
       robotSetupNote = null;
       if (ROBOT.connected) { ROBOT.disconnect(); return; }
-      robotSetupNote = await connectRobot();
-      renderRobotSetup();
+      await connectFromSetup();
       syncRobotBtn();
     });
     // The same button on the Code Quest screen (js/code.js shows the note).
@@ -2606,16 +2634,16 @@
       syncRobotBtn();
     });
     ROBOT.on('lock', (ev) => {
-      if ($('#screen-robot').classList.contains('active')) renderRobotSetup();
+      if (connectScreen()) renderRobotSetup();
       syncRobotBtn();
       if (ev.state === 'wait' && $('#screen-game').classList.contains('active')) setMessage(tr('robot.lock.press', { name: ev.name }));
     });
     ROBOT.on('change', (on) => {
       syncRobotBtn();
-      if ($('#screen-robot').classList.contains('active')) renderRobotSetup();
+      if (connectScreen()) renderRobotSetup();
       if (!on && game.mode === 'robot' && $('#screen-game').classList.contains('active')) setMessage(tr('robot.disconnected'), 'bad');
     });
-    I18N.onChange(() => { syncRobotBtn(); if ($('#screen-robot').classList.contains('active')) renderRobotSetup(); });
+    I18N.onChange(() => { syncRobotBtn(); if (connectScreen()) renderRobotSetup(); });
     syncRobotBtn();
   }
 
@@ -4067,7 +4095,9 @@
     else if (hash.has('adventures')) { if (firstVisit()) startLevel(0); else show('levels'); }
     else if (hash.has('dice-quest')) show('quest-setup');
     else if (hash.has('roversa-robot-roll-5')) startRobot('roll');
-    else if (hash.has('roversa-robot-build-anything')) startRobot('free');
+    // Build anything is gone (Tom): its old links open the Code Quest editor.
+    else if (hash.has('roversa-robot-build-anything')) show('code');
+    else if (hash.has('dice-quest-robot')) show('dice-robot');
     else if (hash.has('roversa-robot')) show('robot');
     else if (hash.has('code-quest') || hash.has('roversa-code')) show('code');
   }
@@ -4078,6 +4108,7 @@
   SP.ready.then(() => {
     titleRobot.getContext('2d').drawImage(SP.smileyRobot(), 0, 0);
     $('#menu-robot').getContext('2d').drawImage(SP.smileyRobot(), 0, 0);
+    $('#menu-robot-dice').getContext('2d').drawImage(SP.smileyRobot(), 0, 0);
     const linked = openFromHash();
     // A page refreshed during a game on several devices rejoins it.
     const saved = !linked && NET.available() && !location.hash && NET.saved();
