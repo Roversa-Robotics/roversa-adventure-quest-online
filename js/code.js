@@ -450,7 +450,7 @@
   const robot = { x: START.x, y: START.y, dir: 0, rx: START.x, ry: START.y, ang: 0, bump: 0, sprite: null };
   let route = [{ x: START.x, y: START.y }];
   let dots = [];
-  let bubble = null; // '?' over Roversa after a bug
+  let bubble = null; // '?' over Roversa after a bug: the message saying why
   let cam = null;
   let view = null; // the board's transform, for taps
   // With a real Roversa connected, the robot's own floor counts: the map has
@@ -587,9 +587,19 @@
 
   // Tap a square to put an obstacle there, switch it, or take it away (not while running).
   board.addEventListener('click', (e) => {
-    if (run || !view || linked()) return;
+    if (run || !view) return;
     const r = board.getBoundingClientRect();
     const px = ((e.clientX - r.left) / r.width) * board.width, py = ((e.clientY - r.top) / r.height) * board.height;
+    // Tapping the ? over Roversa (or Roversa under it) says why it is
+    // there (Tom).
+    if (typeof bubble === 'string') {
+      const wx = (px - view.ox) / view.k, wy = (py - view.oy) / view.k;
+      const bx = (robot.rx + 0.5) * S + S * 0.35, by = robot.ry * S - S * 0.15;
+      const onBubble = Math.hypot(wx - bx, wy - by) < S * 0.45;
+      const onRobot = wx >= robot.rx * S && wx < (robot.rx + 1) * S && wy >= robot.ry * S && wy < (robot.ry + 1) * S;
+      if (onBubble || onRobot) { sfx.tap(); whyPopup(bubble); return; }
+    }
+    if (linked()) return;
     const x = Math.floor((px - view.ox) / view.k / S), y = Math.floor((py - view.oy) / view.k / S);
     if (state.map.walls && !inMap(x, y)) return;
     if ((x === START.x && y === START.y) || (x === robot.x && y === robot.y)) return;
@@ -1398,6 +1408,20 @@
   }
   $('#code-map').addEventListener('click', () => { sfx.tap(); mapPopup(); });
 
+  // Why the ? is over Roversa: the bug's message, in a pop-up.
+  function whyPopup(text) {
+    const esc = (x) => x.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+    popBox.innerHTML = '<h3 class="code-pop-h">' + esc(tr('code.whyQ')) + '</h3>' +
+      '<div class="code-why-q" aria-hidden="true">?</div>' +
+      '<div class="code-help-text"><p>' + esc(text) + '</p></div>' +
+      '<div class="code-pop-acts"><button class="btn green code-pop-ok" type="button" aria-label="' + tr('code.done') + '">' + icon.check + '</button></div>';
+    popBox.querySelector('.code-pop-ok').addEventListener('click', () => { sfx.tap(); popClose(); });
+    pop.hidden = false;
+    say(text);
+    popClose = () => { pop.hidden = true; popClose = null; };
+    popBox.querySelector('.code-pop-ok').focus();
+  }
+
   // ---------- Piece help (Tom) ----------
   // The ? on the tray turns on help mode: tapping a tray piece then opens
   // its card instead of adding it. Pressing and holding any piece (tray or
@@ -1668,7 +1692,7 @@
 
   // A program problem: one signal, a curious "hmm" and a "?" (never a sad face).
   async function bug(text) {
-    bubble = true;
+    bubble = text || true;
     hmm(text);
     if (run) run.stop = true;
   }

@@ -167,6 +167,7 @@
       'code.p.SHADOW': 'Wait for shadow', 'code.p.BUMP': 'When Roversa bumps', 'code.p.IF': 'If / Else', 'code.p.STOP': 'Stop',
       'code.p.MUSIC': 'Make a tune', 'code.p.DRAW': 'Draw a picture',
       // Piece help (Tom): the ? button on the tray, or press and hold a tray piece.
+      'code.whyQ': 'Why the question mark?',
       'code.help': 'What does a piece do?', 'code.helpHint': 'Tap a piece to learn about it',
       'code.h.F': 'Roversa drives forward one square for each count.',
       'code.h.B': 'Roversa drives backward one square for each count.',
@@ -613,6 +614,7 @@
       'code.p.SOUND': 'Tocar un sonido', 'code.p.LOOK': 'Mostrar un dibujo', 'code.p.CLAP': 'Esperar un aplauso',
       'code.p.SHADOW': 'Esperar una sombra', 'code.p.BUMP': 'Cuando Roversa choca', 'code.p.IF': 'Si / Si no', 'code.p.STOP': 'Parar',
       'code.p.MUSIC': 'Crear una melodía', 'code.p.DRAW': 'Hacer un dibujo',
+      'code.whyQ': '¿Por qué el signo de interrogación?',
       'code.help': '¿Qué hace una pieza?', 'code.helpHint': 'Toca una pieza para saber qué hace',
       'code.h.F': 'Roversa avanza una casilla por cada número.',
       'code.h.B': 'Roversa retrocede una casilla por cada número.',
