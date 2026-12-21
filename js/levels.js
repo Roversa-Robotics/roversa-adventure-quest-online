@@ -12,7 +12,7 @@
 // world 'pond' (Duck Duck Robot mat): A, B, C are rubber ducks.
 //   L  lily pad   V  cattails   (Roversa bumps into these)
 //
-// world 'island' (Grid Challenges mat): A is the red X, B the treasure chest, C the bags of gold.
+// world 'island' (Grid Challenges mat): A is the bags of gold, B the treasure chest, C the gold coins.
 //   f  grass tuft    =  dashed trail   (Roversa can drive here)
 //   O  ocean   M  mountain   P  pine tree
 //   K  the Pirate   Y  Byteclaw the parrot   (Roversa bumps into these)
@@ -25,8 +25,12 @@
 // pieces:   how many of each puzzle piece the player gets.
 //           F Forward, B Backward, L Turn Left, R Turn Right, P repeat, W wild.
 // slots:    how many pieces fit in the algorithm row.
+// The first time a level's map has a destination or obstacle the player has
+// not met yet, a "Your mission" pop-up shows what to visit and what to drive around.
+//
 // newPiece: a puzzle piece this level uses for the first time. The first time the
-//           level opens, a pop-up shows the piece and says what it does.
+//           level opens, a pop-up shows the piece and says what it does
+//           (after the mission pop-up, when there is one).
 //
 // algorithms: makes a Find the Square level (the last level of each world).
 //           Instead of pieces and slots it has ready-made algorithms the player
@@ -130,7 +134,7 @@ globalThis.ROVERSA_LEVELS = [
   },
   {
     name: 'Turn the Corner',
-    hint: 'Turn Left and Turn Right spin Roversa in place. They do not move it.',
+    hint: 'Turn Left and Turn Right make Roversa turn in place. They do not move Roversa to a new square.',
     world: 'pond',
     newPiece: 'R',
     startDir: 'N',
@@ -188,7 +192,7 @@ globalThis.ROVERSA_LEVELS = [
   },
   {
     name: 'Repeat Power',
-    hint: 'Only one Forward piece! The red Roversa piece repeats the piece before it.',
+    hint: 'Only one Forward piece? Use the red Roversa piece to repeat the move before it.',
     world: 'island',
     newPiece: 'P',
     startDir: 'E',

@@ -26,7 +26,10 @@ Once installed (or after one visit), it also works offline.
   hand shows which end is Roversa's front and how puzzle pieces line up into an
   algorithm. It opens on its own the first time. Then ten short levels introduce
   one idea at a time (Forward, Turn Left and Turn Right, obstacles, Backward,
-  repeat, Wild); a level with a new puzzle piece shows what it does first. If an
+  repeat, Wild). A **Your mission** card shows the bouncing pictures to visit
+  and the obstacles to drive around the first time a map has new ones, and a
+  **Visit** bar above the map ticks each one off. A level with a new puzzle
+  piece then shows what it does. If an
   algorithm misses, Roversa shows where it stopped, then goes back to the start,
   where every GO begins. Earn up to three stars by using the fewest pieces.
   Each world ends with a **Find the Square** level: the algorithm is already

@@ -30,7 +30,7 @@
 
   // The Adventure world being played ('pond', 'island' or 'sea'), or null in Dice Quest.
   const world = () => (game.mode === 'level' && game.level && game.level.world) || null;
-  // Destination pictures and names depend on the world: ducks in the pond, the X on the island...
+  // Destination pictures and names depend on the world: ducks in the pond, treasure on the island...
   const goalArt = (id, w = world()) => (w ? SP.WORLDS[w].goals[id] : SP.goals[id]);
   const goalName = (id) => (world() ? tr('goal.' + world() + '.' + id) : GOAL_NAMES[id]);
   const goalTo = (id) => tr((world() ? 'goalTo.' + world() + '.' : 'goalTo.') + id);
@@ -264,6 +264,7 @@
     r.visited = new Set();
     r.stay = 0;
     r.stayAt = null;
+    renderGoalBar();
   }
 
   // ---------- Board drawing ----------
@@ -1272,7 +1273,9 @@
     setUpMap(level, i + 1);
     if (level.algorithms) { shuffleGuesses(); loadGuess(1); return; }
     setMessage(levelHint());
-    if (level.newPiece && !seen(NEW_PIECE_KEY + level.newPiece)) showNewPiece();
+    const piece = () => { if (level.newPiece && !seen(NEW_PIECE_KEY + level.newPiece)) showNewPiece(); };
+    if (missionIsNew(level)) showMission(piece);
+    else piece();
   }
 
   // Puts a level's map (or one stage of the tutorial) on the board, with Roversa on its start.
@@ -1742,6 +1745,7 @@
     renderPool();
     renderProgram();
     renderScoreboard();
+    renderGoalBar();
     renderButtons();
     syncGuide();
     netShowArranging();
@@ -2033,6 +2037,98 @@
     renderAll();
   }
 
+  // The "Your mission" pop-up: the level's destinations to visit and the obstacles
+  // to drive around. It opens by itself when the map has a destination or obstacle
+  // the player has not met yet, before the New puzzle piece pop-up.
+  const MISSION_KEY = 'roversa-mission-seen-';
+  const OBSTACLES = 'LVOMPKY*%#';
+
+  function missionParts(level) {
+    const goals = E.parseMap(level.map).goals.map((g) => g.id);
+    const obstacles = [...new Set(level.map.join(''))].filter((ch) => OBSTACLES.includes(ch));
+    const keys = goals.map((id) => 'goal-' + level.world + '-' + id).concat(obstacles.map((ch) => 'tile-' + ch));
+    return { goals, obstacles, keys };
+  }
+
+  function missionIsNew(level) {
+    if (!level.world || level.algorithms || level.stages || level.random) return false;
+    return missionParts(level).keys.some((k) => !seen(MISSION_KEY + k));
+  }
+
+  // One map square for the pop-up: a destination or an obstacle on its world's ground.
+  function missionTile(w, ch, isGoal) {
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 32;
+    const g = c.getContext('2d');
+    const prop = SP.WORLDS[w].props[ch];
+    g.drawImage(SP.worldTile(w, isGoal || prop ? '.' : ch, 7, () => '.'), 0, 0, 32, 32);
+    if (isGoal) g.drawImage(goalArt(ch, w), 0, 0, 32, 32);
+    else if (prop) g.drawImage(prop, 0, 0, 32, 32);
+    return c;
+  }
+
+  // `then` runs once the pop-up closes (the New puzzle piece pop-up, when there is one).
+  function showMission(then) {
+    const level = game.level;
+    const w = level.world;
+    const { goals, obstacles, keys } = missionParts(level);
+    keys.forEach((k) => markSeen(MISSION_KEY + k));
+    const visit = goals.length === 1 ? tr('mission.visit1') : goals.length === 2 ? tr('mission.visit2') : tr('mission.visitN', { n: goals.length });
+    openModal(
+      '<h3>' + tr('mission.title') + '</h3>' +
+      '<div class="mission-sec"><div class="mission-row goals"></div><p>' + visit + '</p></div>' +
+      (obstacles.length ? '<div class="mission-sec avoid"><div class="mission-row obstacles"></div><p>' + tr('mission.avoid') + '</p></div>' : '') +
+      '<div class="choices"><button class="btn big green" data-act="ok">' + tr('mission.ok') + '</button></div>',
+      () => { if (then) setTimeout(then, 150); }
+    );
+    const goalRow = modal.querySelector('.mission-row.goals');
+    goals.forEach((id, i) => {
+      const c = missionTile(w, id, true);
+      c.style.animationDelay = i * 0.3 + 's';
+      c.setAttribute('role', 'img');
+      c.setAttribute('aria-label', goalName(id));
+      goalRow.appendChild(c);
+    });
+    const obstacleRow = modal.querySelector('.mission-row.obstacles');
+    obstacles.forEach((ch) => {
+      const item = document.createElement('div');
+      item.className = 'obstacle';
+      item.appendChild(missionTile(w, ch, false));
+      const label = document.createElement('span');
+      label.textContent = tr('tileShort.' + ch);
+      item.appendChild(label);
+      obstacleRow.appendChild(item);
+    });
+    say(tr('mission.title') + '. ' + visit + (obstacles.length ? ' ' + tr('mission.avoid') : ''));
+    modal.querySelector('[data-act="ok"]').addEventListener('click', () => { SND.tap(); closeModal(); });
+  }
+
+  // Adventures: the destinations to visit, above the map, ticked off as Roversa reaches them.
+  function renderGoalBar() {
+    const bar = $('#goal-bar');
+    const level = game.mode === 'level' ? game.level : null;
+    const on = !!(level && level.world && !level.algorithms && !level.stages && game.map);
+    bar.hidden = !on;
+    if (!on) return;
+    const box = bar.querySelector('.goal-bar-icons');
+    box.innerHTML = '';
+    const r = game.robots[0];
+    game.map.goals.forEach((goal) => {
+      const got = !!(r && r.visited.has(goal.id));
+      const chip = document.createElement('span');
+      chip.className = 'goal-chip' + (got ? ' got' : '');
+      chip.setAttribute('role', 'img');
+      chip.setAttribute('aria-label', tr(got ? 'sr.goalVisited' : 'sr.goalNotYet', { goal: goalName(goal.id) }));
+      const c = document.createElement('canvas');
+      c.width = 32;
+      c.height = 32;
+      c.getContext('2d').drawImage(goalArt(goal.id), 0, 0);
+      chip.appendChild(c);
+      box.appendChild(chip);
+    });
+  }
+
   // A level's new puzzle piece gets a pop-up the first time the level opens.
   // The ? button next to the hint shows it again.
   function showNewPiece() {
@@ -2147,7 +2243,7 @@
     });
     const gd = game.guide;
     const level = game.mode === 'level' ? game.level : null;
-    $('#btn-new-piece').hidden = !(level && level.newPiece && !gd);
+    $('#btn-new-piece').hidden = !(level && level.world && !level.algorithms && !level.stages && !gd);
     handAt = null;
     hand.hidden = true;
     if (!gd || !level) return;
@@ -2317,9 +2413,9 @@
   }
 
   $('#btn-new-piece').addEventListener('click', () => {
-    if (!editable() || game.guide || !game.level || !game.level.newPiece) return;
+    if (!editable() || game.guide || !game.level) return;
     SND.tap();
-    showNewPiece();
+    showMission(game.level.newPiece ? showNewPiece : null);
   });
 
   // ---------- Running the program ----------
@@ -2345,6 +2441,7 @@
       const goal = game.map.goals.find((g) => g.x === r.x && g.y === r.y);
       if (goal && !r.visited.has(goal.id)) {
         r.visited.add(goal.id);
+        renderGoalBar();
         SND.goal();
         sparkle(r.x, r.y);
         setMessage(tr('msg.reached', { goal: goalTo(goal.id) }), 'good');
@@ -2748,8 +2845,11 @@
       setMessage(tr('msg.bumpStop', { what: outcome.what }), 'bad');
       driveBack(r, () => setMessage(tr('msg.bumpBack', { what: outcome.what }), 'bad'));
     } else {
-      setMessage(tr('msg.missed'), 'bad');
-      driveBack(r, () => setMessage(tr('msg.backStart'), 'bad'));
+      // Some destinations but not all: say how many, so it is clear every one counts.
+      const got = game.map.goals.filter((g) => r.visited.has(g.id)).length;
+      const some = got > 0 && tr('msg.someLeft', { got, n: game.map.goals.length });
+      setMessage(some || tr('msg.missed'), 'bad');
+      driveBack(r, () => setMessage(some || tr('msg.backStart'), 'bad'));
     }
     renderButtons();
   }
