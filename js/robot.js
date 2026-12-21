@@ -10,8 +10,8 @@
 //   robot -> app   ROVERSA,fw=<version>,proto=<n>,cmdmax=<max steps>,movemax=<n>,
 //                    caps=<a>+<b>,name=<XXX>,mode=open|locked,lock=wait|ok
 //                  OK,<n>  ERR,...  RUN,<n>  STEP,<i>[,<round>]  PAUSE,<i>
-//                  MOVE,<n>[,BUMP]  PICK,Y|N  BUMP  BSTEP,<k>  BACK
-//                  BUG,MOVES|END|TIMEOUT  DONE  STOPPED
+//                  MOVE,<n>[,BUMP]  PICK,Y|N[,DARK]  BUMP  BSTEP,<k>  BACK
+//                  BUG,MOVES|END|TIMEOUT[,DARK]  DONE  STOPPED
 //                  LOCK,OK  LOCK,NO  LOCK,TIMEOUT
 // Steps (one puzzle piece each, see firmware-cpp/source/BleLink.h): F3 B1 L2 R9,
 // E2 (Beep), O4 / N (Loop / Loop end), W5 (Wait seconds), Sgiggle,3 (a sound by

@@ -2094,6 +2094,7 @@
       if (ROBOT.info.caps.includes('steps')) {
         const rule = bumpOn() && state.bump.length ? state.bump.map(robotStep) : [];
         await ROBOT.runSteps(list.flatMap(robotSteps), { step: stepping, rule });
+        robotNote(null);   // a too-dark note from the last run
         return { steps: true, stepMode: stepping, picks: 0, bumpsShown: 0, moves: ROBOT.info.caps.includes('moves'), ifelse: ROBOT.info.caps.includes('ifelse') };
       }
       // Firmware 3.2: moves only, one letter per move.
@@ -2149,7 +2150,10 @@
     ROBOT.on('message', (ev) => {
       const real = run && run.real;
       if (!real) return;
-      if (ev.kind === 'BUG') real.bug = ev.arg;
+      if (ev.kind === 'BUG') { real.bug = ev.arg; real.dark = ev.args[2] === 'DARK'; }
+      // A shadow If that saw no light at all (PICK,N,DARK): say why it ran
+      // its Else branch.
+      if (ev.kind === 'PICK' && ev.args[2] === 'DARK') robotNote(tr('code.robot.darkIf'));
       if (ev.kind === 'STOPPED') {
         real.stopped = true;
         // The robot stopped by itself (its Stop button, a bump, a bug):
@@ -2158,7 +2162,8 @@
           // Neither a bug nor a bump: the robot's own Stop button.
           if (!real.bug && !run.bumpedOut) run.userStop = true;
           if (real.bug && !bubble) {
-            bug(real.bug === 'TIMEOUT' ? tr(run.sensor === 'SHADOW' ? 'code.bug.noShadow' : 'code.bug.noClap')
+            // TIMEOUT,DARK: a shadow wait that read no light at all.
+            bug(real.bug === 'TIMEOUT' ? tr(real.dark ? 'code.bug.tooDark' : run.sensor === 'SHADOW' ? 'code.bug.noShadow' : 'code.bug.noClap')
               : tr(real.bug === 'MOVES' ? 'code.bug.moves' : 'code.bug.end'));
           }
           stop();
