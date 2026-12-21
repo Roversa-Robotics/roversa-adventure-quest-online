@@ -662,3 +662,23 @@ button.pic:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px
 .scoreboard.many .score .goal-icons canvas { width: 18px; height: 18px; }
 .scoreboard.many .score.away .goal-icons { display: none; }
 .actions .labeled[hidden] { display: none; }
+
+/* Adventures: the destinations to visit, above the map. */
+.goal-bar { display: flex; align-items: center; gap: 10px; background: var(--panel, #262a55); border: 3px solid #14173a; border-radius: 10px; padding: 6px 12px; margin-bottom: 8px; font-weight: 700; color: #fff; font-size: 18px; }
+.goal-bar[hidden] { display: none; }
+.goal-bar-icons { display: flex; gap: 8px; }
+.goal-chip { position: relative; width: 40px; height: 40px; background: #c9dcb5; border: 2px solid #14173a; border-radius: 6px; }
+.goal-chip canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; animation: goal-bob 0.9s ease-in-out infinite alternate; }
+.goal-chip.got canvas { opacity: 0.55; animation: none; }
+.goal-chip.got::after { content: '\2714'; position: absolute; right: -7px; top: -9px; width: 22px; height: 22px; border-radius: 50%; background: #2fbf71; color: #fff; font-size: 14px; line-height: 22px; text-align: center; border: 2px solid #14173a; }
+@keyframes goal-bob { from { transform: translateY(1px); } to { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .goal-chip canvas, .mission-row.goals canvas { animation: none; } }
+
+/* The "Your mission" pop-up. */
+.modal-box .mission-sec { text-align: center; margin: 6px 0 12px; }
+.modal-box .mission-sec p { margin: 4px 0; }
+.modal-box .mission-sec.avoid { border-top: 2px dashed #555a80; padding-top: 10px; }
+.mission-row { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 4px; }
+.mission-row canvas { width: 56px; height: 56px; image-rendering: pixelated; border: 2px solid #14173a; border-radius: 6px; }
+.mission-row.goals canvas { animation: goal-bob 0.9s ease-in-out infinite alternate; }
+.mission-row .obstacle { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; color: #cfd3ff; }

@@ -327,21 +327,6 @@
     return c;
   }
 
-  // The red X that marks the spot: a goal picture, so 32x32 like the other goals.
-  function xMark() {
-    const c = document.createElement('canvas');
-    c.width = 32;
-    c.height = 32;
-    const g = c.getContext('2d');
-    for (const [col, w, off] of [['#5a1210', 6, -1], ['#d8312b', 4, 0]]) {
-      for (let i = 0; i < 22; i++) {
-        px(g, col, 4 + i + off, 4 + i + off, w, w);
-        px(g, col, 26 - i + off, 4 + i + off, w, w);
-      }
-    }
-    return c;
-  }
-
   // Under the Sea (Underwater Adventure mat): open water with bubbles.
   const SEA = '#3aa6b4';
 
@@ -605,7 +590,7 @@
   const octopus = CHARACTERS.find((ch) => ch.id === 'octopus').sprite;
   const WORLDS = {
     pond: { goals: { A: duck, B: duck, C: duck }, props: {} },
-    island: { goals: { A: xMark(), B: goals.A, C: goals.B }, props: { K: pirate, Y: byteclaw } },
+    island: { goals: { A: goals.B, B: goals.A, C: goals.C }, props: { K: pirate, Y: byteclaw } },
     sea: { goals: { A: goals.A, B: octopus, C: toothie }, props: {} },
   };
 
