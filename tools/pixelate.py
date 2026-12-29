@@ -184,8 +184,8 @@ def draw_robot():
     d.line((4, 14, 27, 14), fill='#c79a5f')
     buttons = [
         ((14, 16), '#8e43c6'),  # forward
-        ((9, 20), '#124eaf'),   # turn left
-        ((19, 20), '#f56a00'),  # turn right
+        ((9, 20), '#f56a00'),   # turn left (orange)
+        ((19, 20), '#124eaf'),  # turn right (blue)
         ((14, 23), '#fbbd27'),  # back
         ((8, 27), '#ff3633'),   # stop
         ((14, 27), '#17c065'),  # go
