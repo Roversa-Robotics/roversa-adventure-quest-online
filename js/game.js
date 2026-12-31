@@ -729,24 +729,28 @@
     document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-' + id));
     window.scrollTo(0, 0);
     if (id === 'levels') { renderCostumeBar(); renderLevelGrid(); }
-    if (id === 'robot') renderRobotSetup();
+    if (id === 'robot' || id === 'dice-robot') renderRobotSetup();
+    $('#code-promo').hidden = !(id === 'game' && game.mode === 'robot');
     setScreenAddress(id);
     document.dispatchEvent(new CustomEvent('roversa:screen', { detail: id }));
   }
 
-  // Visitor counts: the game is one page, so each screen gets its own address
-  // (for example .../level-3), which Cloudflare Web Analytics counts as a page
-  // view. Only on the real site (quest.roversa.com, and the old github.io
-  // address), where the counter runs. 404.html sends a refreshed or shared
-  // screen address back to the title screen.
-  const SITE_BASE = ['quest.roversa.com', 'roversa-robotics.github.io'].indexOf(location.hostname) >= 0
-    ? location.pathname.replace(/[^/]*$/, '') : null;
+  // Each screen gets its own address (for example .../level-3), so Reload and
+  // the browser's Back button work, and Cloudflare Web Analytics counts each
+  // screen as a page view. On the real site (quest.roversa.com, the old
+  // github.io address) and the Cloudflare preview builds (*.pages.dev), where
+  // 404.html turns a reloaded or shared screen address into a #link that
+  // openFromHash opens again.
+  const SITE_BASE = (['quest.roversa.com', 'roversa-robotics.github.io'].indexOf(location.hostname) >= 0 ||
+    /\.pages\.dev$/.test(location.hostname)) ? location.pathname.replace(/[^/]*$/, '') : null;
   function screenAddress(id) {
     if (id === 'levels') return 'adventures';
     if (id === 'quest-setup') return 'dice-quest';
     if (id === 'net') return 'dice-quest-devices';
     if (id === 'robot') return 'roversa-robot';
-    if (id === 'game' && game.mode === 'robot') return 'roversa-robot-' + game.robotPlay;
+    if (id === 'dice-robot') return 'dice-quest-robot';
+    if (id === 'code') return 'code-quest';
+    if (id === 'game' && game.mode === 'robot') return game.robotPlay === 'roll' ? 'roversa-robot-roll-5' : 'roversa-robot-build-anything';
     if (id === 'game' && game.mode === 'level') {
       return game.level && game.level.stages ? 'tutorial' : 'level-' + (game.levelIndex + FIRST_NUM);
     }
@@ -757,7 +761,8 @@
     if (!SITE_BASE) return;
     const path = SITE_BASE + screenAddress(id);
     if (path === location.pathname) return;
-    try { history.pushState({ screen: id }, '', path + location.search + location.hash); } catch (e) { /* not allowed here */ }
+    // A #link that opened the game is done with: each screen has its own address.
+    try { history.pushState({ screen: id }, '', path + location.search); } catch (e) { /* not allowed here */ }
   }
   // The browser's Back button does what the game's own back or Home button does.
   window.addEventListener('popstate', () => {
@@ -765,13 +770,17 @@
     const now = document.querySelector('.screen.active');
     const id = now ? now.id.replace('screen-', '') : 'title';
     if (id === 'game') $('#btn-back').click();
-    else if (id === 'levels' || id === 'quest-setup' || id === 'robot') show('title');
+    else if (id === 'levels' || id === 'quest-setup' || id === 'robot' || id === 'code') show('title');
+    else if (id === 'dice-robot') show('quest-setup');
   });
 
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
     SND.tap();
     // A new player's first tap on Adventures opens the Meet Roversa tutorial.
     if (b.dataset.go === 'levels' && firstVisit()) startLevel(0);
+    // Code Quest's start page is for connecting: with a robot already
+    // connected, go straight to the editor (Tom).
+    else if (b.dataset.go === 'robot' && ROBOT && ROBOT.connected) show('code');
     else show(b.dataset.go);
   }));
   document.querySelectorAll('[data-players]').forEach((b) => b.addEventListener('click', () => { SND.tap(); chooseCharacters(Number(b.dataset.players)); }));
@@ -784,7 +793,8 @@
     closeModal();
     game.guide = null;
     hand.hidden = true;
-    show(game.mode === 'level' ? 'levels' : game.mode === 'robot' ? 'robot' : 'quest-setup');
+    // Roll 5 on a robot lives under Dice Quest now (Tom).
+    show(game.mode === 'level' ? 'levels' : 'quest-setup');
   });
 
   // Sound and read-aloud buttons sit on every screen and share one setting each.
@@ -921,8 +931,10 @@
     return Boolean(current || waiting);
   }
 
-  function say(text) {
-    if (!voiceOn || !('speechSynthesis' in window)) return;
+  // `force` speaks even with read-aloud off: Code Quest reads a puzzle piece's
+  // name on a long press.
+  function say(text, force) {
+    if ((!voiceOn && !force) || !('speechSynthesis' in window)) return;
     try {
       const u = new SpeechSynthesisUtterance(text);
       u.rate = 0.95;
@@ -958,6 +970,7 @@
 
   // Titles and button words on the game screen that depend on the mode and language.
   function syncGameText() {
+    $('#btn-quest-help').hidden = game.mode !== 'quest';
     if (game.mode === 'level') {
       $('#game-title').textContent = game.level.random ? tr('rand.title.' + game.level.random)
         : (game.level.stages ? '\u2605' : (game.levelIndex + FIRST_NUM) + '.') + ' ' + I18N.levelText(game.levelIndex, game.level).name;
@@ -2559,7 +2572,7 @@
   function syncRobotBtn() {
     const on = !!ROBOT && ROBOT.connected;
     const label = on ? tr('robot.disconnect', { name: ROBOT.info.name }) : (ROBOT && ROBOT.waiting) ? tr('rsetup.lock.cancel') : tr('robot.connect');
-    [['#btn-robot', game.mode === 'robot'], ['#btn-robot-setup', true]].forEach(([sel, show]) => {
+    [['#btn-robot', game.mode === 'robot'], ['#btn-robot-setup', true], ['#btn-robot-code', true]].forEach(([sel, show]) => {
       const btn = $(sel);
       btn.hidden = !ROBOT || !ROBOT.supported || !show;
       btn.classList.toggle('linked', on);
@@ -2618,13 +2631,28 @@
 
   const BT_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="vertical-align:middle"><path d="M7 7l10 10-5 5V2l5 5L7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   let robotSetupNote = null; // { ok, text } from the last connect attempt
+  // Two screens connect a robot: Code Quest's start page and Dice Quest's
+  // "Play on a Roversa Robot". Each says where to go once connected
+  // (data-next): the Code Quest editor, or Roll 5.
+  const connectScreen = () => document.querySelector('.robot-connect-screen.active');
+  function afterConnect() {
+    const s = connectScreen();
+    if (!s || !ROBOT || !ROBOT.connected) return;
+    if (s.dataset.next === 'roll') startRobot('roll'); else show('code');
+  }
+  async function connectFromSetup() {
+    robotSetupNote = await connectRobot();
+    if (robotSetupNote && robotSetupNote.ok) { afterConnect(); return; }
+    if (connectScreen()) renderRobotSetup();
+  }
   function renderRobotSetup() {
     const kind = deviceKind();
-    const box = $('#robot-connect');
-    const steps = $('#robot-steps');
+    const scr = connectScreen();
+    if (!scr) return;
+    document.querySelectorAll('.robot-connect').forEach((b) => { if (!scr.contains(b)) b.innerHTML = ''; });
+    const box = scr.querySelector('.robot-connect');
     const on = !!ROBOT && ROBOT.connected;
     box.innerHTML = '';
-    steps.innerHTML = '';
     if (!ROBOT || !ROBOT.supported) {
       const p = document.createElement('p');
       p.className = 'robot-warn';
@@ -2653,8 +2681,7 @@
       b.addEventListener('click', async () => {
         SND.tap();
         b.disabled = true;
-        robotSetupNote = await connectRobot();
-        renderRobotSetup();
+        await connectFromSetup();
       });
       if (robotSetupNote && !robotSetupNote.ok) {
         const p = document.createElement('p');
@@ -2663,17 +2690,37 @@
         box.appendChild(p);
       }
     }
-    if (ROBOT && ROBOT.supported && !on && !ROBOT.waiting) {
-      const keys = ['rsetup.step.on', 'rsetup.step.bt.' + (['android', 'mac', 'windows', 'chromebook', 'ios'].includes(kind) ? kind : 'other'), 'rsetup.step.pick', 'rsetup.step.locked'];
-      keys.forEach((k) => {
-        const li = document.createElement('li');
-        li.innerHTML = tr(k);
-        steps.appendChild(li);
-      });
-    }
-    steps.hidden = !steps.children.length;
-    $('#robot-steps-title').hidden = steps.hidden;
+    // The connection steps are in a help pop-up, opened by a link (a video
+    // tutorial can go there later).
+    scr.querySelector('.btn-robot-help').hidden = !(ROBOT && ROBOT.supported && !on && !ROBOT.waiting);
   }
+  document.querySelectorAll('.btn-robot-help').forEach((hb) => hb.addEventListener('click', () => {
+    SND.tap();
+    const kind = deviceKind();
+    const keys = ['rsetup.step.on', 'rsetup.step.bt.' + (['android', 'mac', 'windows', 'chromebook', 'ios'].includes(kind) ? kind : 'other'), 'rsetup.step.pick', 'rsetup.step.locked'];
+    openModal('<h3>' + tr('rsetup.stepsTitle') + '</h3><ol class="robot-steps">' + keys.map((k) => '<li>' + tr(k) + '</li>').join('') + '</ol>' +
+      '<p class="robot-firmware">' + tr('rsetup.firmware') + '</p>' +
+      '<div class="choices"><button class="btn green" type="button" id="btn-help-ok">' + tr('rsetup.helpOk') + '</button></div>');
+    $('#btn-help-ok').addEventListener('click', () => { SND.tap(); closeModal(); });
+  }));
+
+  // Dice Quest's rules, in a pop-up (Tom): from the setup page's "How to
+  // play" link and the ? in the game's top bar. Read aloud reads all of it.
+  document.querySelectorAll('.btn-quest-help').forEach((hb) => hb.addEventListener('click', () => {
+    SND.tap();
+    const rules = $('#quest-rules');
+    openModal('<div class="quest-rules"><h3>' + tr('quest.howTo') + '</h3>' + rules.innerHTML + '</div>' +
+      '<div class="choices"><button class="btn green" type="button" id="btn-quest-help-ok">' + tr('rsetup.helpOk') + '</button></div>');
+    $('#btn-quest-help-ok').addEventListener('click', () => { SND.tap(); closeModal(); });
+    say(tr('quest.howTo') + '. ' + rules.textContent.replace(/\s+/g, ' ').trim());
+  }));
+
+  // Dice Quest's "Play on a Roversa Robot": straight to Roll 5 with a robot
+  // connected, otherwise the connect page first.
+  $('#btn-dice-robot').addEventListener('click', () => {
+    SND.tap();
+    if (ROBOT && ROBOT.connected) startRobot('roll'); else show('dice-robot');
+  });
 
   document.querySelectorAll('[data-robot-play]').forEach((b) => b.addEventListener('click', () => { SND.tap(); startRobot(b.dataset.robotPlay); }));
 
@@ -2684,21 +2731,29 @@
       if (ROBOT.waiting) { ROBOT.cancel(); return; }
       robotSetupNote = null;
       if (ROBOT.connected) { ROBOT.disconnect(); return; }
-      robotSetupNote = await connectRobot();
-      renderRobotSetup();
+      await connectFromSetup();
+      syncRobotBtn();
+    });
+    // The same button on the Code Quest screen (js/code.js shows the note).
+    $('#btn-robot-code').addEventListener('click', async () => {
+      SND.tap();
+      if (ROBOT.waiting) { ROBOT.cancel(); return; }
+      if (ROBOT.connected) { ROBOT.disconnect(); return; }
+      const res = await connectRobot();
+      document.dispatchEvent(new CustomEvent('roversa:robot-note', { detail: res }));
       syncRobotBtn();
     });
     ROBOT.on('lock', (ev) => {
-      if ($('#screen-robot').classList.contains('active')) renderRobotSetup();
+      if (connectScreen()) renderRobotSetup();
       syncRobotBtn();
       if (ev.state === 'wait' && $('#screen-game').classList.contains('active')) setMessage(tr('robot.lock.press', { name: ev.name }));
     });
     ROBOT.on('change', (on) => {
       syncRobotBtn();
-      if ($('#screen-robot').classList.contains('active')) renderRobotSetup();
+      if (connectScreen()) renderRobotSetup();
       if (!on && game.mode === 'robot' && $('#screen-game').classList.contains('active')) setMessage(tr('robot.disconnected'), 'bad');
     });
-    I18N.onChange(() => { syncRobotBtn(); if ($('#screen-robot').classList.contains('active')) renderRobotSetup(); });
+    I18N.onChange(() => { syncRobotBtn(); if (connectScreen()) renderRobotSetup(); });
     syncRobotBtn();
   }
 
@@ -4136,17 +4191,37 @@
     }
     const hash = new URLSearchParams(location.hash.slice(1));
     if (game.running || game.rolling) return false;
+    // A screen address that was reloaded or shared (see 404.html), like
+    // #roversa-robot-roll-5 or #level-3: take the # off, so the address is
+    // the screen's own again, then open it.
+    // roversa-code is Code Quest's old address, so old links still work.
+    const screenLink = /^#([a-z0-9-]+)$/.exec(location.hash.replace(/^#roversa-code$/, '#code-quest'));
+    if (screenLink && SITE_BASE) {
+      try { history.replaceState(null, '', SITE_BASE + screenLink[1] + location.search); } catch (e) { /* sandboxed */ }
+    }
+    const lvl = screenLink && /^level-(\d+)$/.exec(screenLink[1]);
+    if (lvl) hash.set('level', lvl[1]);
+    if (screenLink && screenLink[1] === 'tutorial') hash.set('level', String(FIRST_NUM));
     closeModal();
     if (hash.has('level')) startLevel(Math.max(0, Math.min(LEVELS.length - 1, Number(hash.get('level')) - FIRST_NUM)));
     else if (hash.has('quest')) startQuest(hash.get('quest') === '2' ? 2 : 1);
     else if (hash.has('adventures')) { if (firstVisit()) startLevel(0); else show('levels'); }
     else if (hash.has('dice-quest')) show('quest-setup');
+    else if (hash.has('roversa-robot-roll-5')) startRobot('roll');
+    // Build anything is gone (Tom): its old links open the Code Quest editor.
+    else if (hash.has('roversa-robot-build-anything')) show('code');
+    else if (hash.has('dice-quest-robot')) show('dice-robot');
     else if (hash.has('roversa-robot')) show('robot');
+    else if (hash.has('code-quest') || hash.has('roversa-code')) show('code');
   }
   window.addEventListener('hashchange', openFromHash);
+
+  // Shared with the Code Quest mode (js/code.js).
+  globalThis.RoversaGame = { PIECE_SHAPE, PIECE_COLORS, ICON_COLOR, DOT, iconMarkup, say, show, speaking };
   SP.ready.then(() => {
     titleRobot.getContext('2d').drawImage(SP.smileyRobot(), 0, 0);
     $('#menu-robot').getContext('2d').drawImage(SP.smileyRobot(), 0, 0);
+    $('#menu-robot-dice').getContext('2d').drawImage(SP.smileyRobot(), 0, 0);
     const linked = openFromHash();
     // A page refreshed during a game on several devices rejoins it.
     const saved = !linked && NET.available() && !location.hash && NET.saved();
