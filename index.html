@@ -162,8 +162,9 @@
     </div>
   </section>
 
-  <!-- Code Quest's start page (Tom): what it is, connect a real Roversa, or
-       open the editor. Its address is still #roversa-robot for old links.
+  <!-- Code Quest's start page (Tom): what it is and the button into the
+       editor first, then how to connect a Roversa robot. Its address is
+       enter-code-quest (#roversa-robot, its old address, still opens it).
        With a robot already connected, the home button skips it. -->
   <section id="screen-robot" class="screen robot-connect-screen" data-next="code">
     <header class="bar">
@@ -175,15 +176,16 @@
     </header>
     <div class="setup robot-setup">
       <p class="quest-tagline" data-i18n="cq.tagline">Build algorithms with loops, sounds, pictures and sensors!</p>
-      <p class="small" data-i18n="cq.intro">Code Quest has four levels. Start with moves and beeps, then add loops, sounds and pictures, then pieces that wait for a clap or a shadow. Play on the screen, or connect a real Roversa over Bluetooth and it runs your algorithm too.</p>
-      <div class="robot-connect" aria-live="polite"></div>
-      <p class="robot-help"><button class="link-btn btn-robot-help" type="button" hidden><span aria-hidden="true">&#10067;</span> <span data-i18n="rsetup.stepsTitle">How to connect</span></button></p>
+      <p class="small" data-i18n="cq.intro">Code Quest has four levels. Start with moves and beeps, then add loops, sounds and pictures, then pieces that wait for a clap or a shadow. Play on the screen, or connect a Roversa robot over Bluetooth and it runs your algorithm too.</p>
       <div class="menu">
         <button class="btn big code-menu" type="button" data-go="code">
           <span id="menu-code" class="menu-icon" aria-hidden="true"></span> <span data-i18n="cq.open">Open Code Quest</span>
         </button>
-        <p class="small play-desc" data-i18n="cq.openDesc">You can connect Roversa anytime using the Bluetooth button at the top.</p>
       </div>
+      <h3 data-i18n="cq.robotTitle">Using a Roversa robot?</h3>
+      <p class="small" data-i18n="cq.openDesc">Connect it here, or anytime with the Bluetooth button at the top of Code Quest.</p>
+      <div class="robot-connect" aria-live="polite"></div>
+      <p class="robot-help"><button class="link-btn btn-robot-help" type="button" hidden><span aria-hidden="true">&#10067;</span> <span data-i18n="rsetup.stepsTitle">How to connect</span></button></p>
       <p class="explore" data-i18n-html="explore">Explore the original hands-on classroom activity, lessons, and materials at <a href="https://www.roversa.com/adventure-quest.html" target="_blank" rel="noopener">roversa.com<span class="sr-only"> (opens a new page)</span></a>.</p>
     </div>
   </section>

@@ -747,7 +747,7 @@
     if (id === 'levels') return 'adventures';
     if (id === 'quest-setup') return 'dice-quest';
     if (id === 'net') return 'dice-quest-devices';
-    if (id === 'robot') return 'roversa-robot';
+    if (id === 'robot') return 'enter-code-quest';
     if (id === 'dice-robot') return 'dice-quest-robot';
     if (id === 'code') return 'code-quest';
     if (id === 'game' && game.mode === 'robot') return game.robotPlay === 'roll' ? 'roversa-robot-roll-5' : 'roversa-robot-build-anything';
@@ -4176,8 +4176,8 @@
 
   // Handy for testing: index.html#level=3 or #quest=2 jumps straight in (#level=0 is the tutorial).
   // An invite link (#join-0123) joins that game. Returns true for one.
-  // Links from roversa.com: #adventures, #dice-quest and #roversa-robot open
-  // those three screens, the same as tapping their buttons on the title screen.
+  // Links from roversa.com: #adventures, #dice-quest and #enter-code-quest open
+  // those three screens (#roversa-robot is Code Quest's old start page address), the same as tapping their buttons on the title screen.
   // 404.html turns the screen addresses (.../adventures etc.) into these.
   function openFromHash() {
     const join = /^#join-([0-7]{4})$/.exec(location.hash);
@@ -4194,8 +4194,9 @@
     // A screen address that was reloaded or shared (see 404.html), like
     // #roversa-robot-roll-5 or #level-3: take the # off, so the address is
     // the screen's own again, then open it.
-    // roversa-code is Code Quest's old address, so old links still work.
-    const screenLink = /^#([a-z0-9-]+)$/.exec(location.hash.replace(/^#roversa-code$/, '#code-quest'));
+    // roversa-code is Code Quest's old address and roversa-robot its start
+    // page's, so old links still work.
+    const screenLink = /^#([a-z0-9-]+)$/.exec(location.hash.replace(/^#roversa-code$/, '#code-quest').replace(/^#roversa-robot$/, '#enter-code-quest'));
     if (screenLink && SITE_BASE) {
       try { history.replaceState(null, '', SITE_BASE + screenLink[1] + location.search); } catch (e) { /* sandboxed */ }
     }
@@ -4211,7 +4212,7 @@
     // Build anything is gone (Tom): its old links open the Code Quest editor.
     else if (hash.has('roversa-robot-build-anything')) show('code');
     else if (hash.has('dice-quest-robot')) show('dice-robot');
-    else if (hash.has('roversa-robot')) show('robot');
+    else if (hash.has('enter-code-quest') || hash.has('roversa-robot')) show('robot');
     else if (hash.has('code-quest') || hash.has('roversa-code')) show('code');
   }
   window.addEventListener('hashchange', openFromHash);

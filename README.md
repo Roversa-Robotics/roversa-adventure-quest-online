@@ -265,11 +265,11 @@ python3 -m http.server 8000
 ```
 
 Links to the three main screens: `#adventures`, `#dice-quest` and
-`#roversa-robot` (for example
-https://quest.roversa.com/#roversa-robot)
+`#enter-code-quest` (for example
+https://quest.roversa.com/#enter-code-quest; the old `#roversa-robot` still works)
 open that screen, the same as tapping its button on the title screen. The
 screen addresses work too (`.../adventures`, `.../dice-quest`,
-`.../roversa-robot`): `404.html` sends them to the matching `#` link.
+`.../enter-code-quest`, and the old `.../roversa-robot`): `404.html` sends them to the matching `#` link.
 roversa.com links to these.
 
 Shortcuts for testing: `index.html#level=3` opens level 3, `index.html#quest=2`
@@ -374,7 +374,7 @@ it skips quietly when an ad blocker or school filter blocks it (the game works
 the same). The game is one page, so on the real site and on PR previews (`*.pages.dev`)
 each screen gets its own address (`adventures`, `level-3`, `tutorial`,
 `dice-quest`, `dice-quest-play`, `dice-quest-devices`, `dice-quest-devices-play`,
-`roversa-robot` (Code Quest's start page), `dice-quest-robot`,
+`enter-code-quest` (Code Quest's start page, which was `roversa-robot` before), `dice-quest-robot`,
 `roversa-robot-roll-5`, `code-quest`, which was `roversa-code` before;
 `roversa-robot-build-anything` opens `code-quest`) and Cloudflare counts every
 screen change as a page view,
